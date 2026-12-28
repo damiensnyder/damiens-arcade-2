@@ -44,13 +44,14 @@
 	});
 
 	// there's nothing to play here in a week off, or once the game is over
+	let leaving = false;
 	$effect(() => {
-		if (!game.simulating && (!mine || career.games[mine.key]))
-			void goto(base, { replaceState: true });
+		if (!leaving && (!mine || career.games[mine.key])) void goto(base, { replaceState: true });
 	});
 
 	async function leaveToMack() {
 		const { key } = mine!;
+		leaving = true;
 		if (started) await game.finishSession();
 		else await game.simulateMine();
 		await goto(game.afterGame(key), { replaceState: true });
