@@ -30,6 +30,17 @@
 				<p>A daily puzzle based on the word game Q-less. Arrange all your tiles into interlocking words. Guaranteed solvable every day.</p>
 			</div>
 		</div>
+
+		<div class="card horiz">
+			<img src="/thumbnails/mutant-manager.svg" alt="Mutant Manager" class="thumbnail" draggable="false" />
+			<div class="card-body">
+				<div class="card-top horiz">
+					<h2>Mutant Manager</h2>
+					<a href="/mutant-manager" class="play-btn">Play Now</a>
+				</div>
+				<p>Coach a football team of mutants. Buy their body parts, call the plays, and design your own.</p>
+			</div>
+		</div>
 	</div>
 </div>
 

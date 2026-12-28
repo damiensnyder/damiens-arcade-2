@@ -3,6 +3,8 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
 	plugins: [sveltekit()],
+	// Mutant Manager's loads the tables it needs one at a time
+	worker: { format: 'es' },
 	server: {
 		proxy: {
 			'/ws': {

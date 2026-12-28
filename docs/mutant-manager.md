@@ -1,0 +1,110 @@
+# Mutant Manager
+
+Football for teams of mutants, on a field of 40 yards. The player runs one city's team: buys body parts under a cap, calls the plays, and draws new ones. Everything here runs in the browser. Online play is planned but not built (see the end).
+
+This was ported from the prototype page, version 1798496466-da4b. It reads what that version exports, both careers and playbooks.
+
+## Rules
+
+- 9 a side is the main game. 7v7 and 11v11 are there too, for a career or for practice.
+- Each team gets nine drives of four downs, starting 30 yards out. The visitors start. There are no kicks.
+- A mutant's first touchdown is worth 1, the second 2, and so on. A safety is worth 1 to the defense.
+- The game is over early when a team is nine ahead after the home team's drive, and goes on while it's tied after nine drives.
+- Nine body parts have a level from 1 to 9. The higher ones cost much more to service. The cap is $50M in Tier III, $200M in Tier II and $1B in Tier I at 9 a side, and in proportion to the number of players otherwise.
+- A play gives every player a script. Each part of it takes some of his Brains. For every 2 he has left, one thing in it can be changed at the line.
+
+`sim/game.ts` has the rules around a snap, and `career/rules.ts` those of a season.
+
+## Where things are
+
+In `src/lib/games/mutant-manager/`:
+
+| Folder | What it does |
+| --- | --- |
+| `sim/` | The simulator: one snap from two plays, two teams and a seed, and the rules of a game around it. The same seed always gives the same snap. `coordinator.ts` is how a defense is called. |
+| `plays/` | A play as the editor has it (`model.ts`), what the editor needs to know about it, the routes to draw, and playbooks. |
+| `teams/` | Leagues, rosters, and the playbooks and habits of the other teams. |
+| `career/` | A career as plain data, and the rules that turn one into the next. |
+| `match/` | A game with someone in it, Mack's lesson and replays. `team.ts` is what a team brings to a game. |
+| `editor/` | Changing scripts, on the field and as a list. Used by practice and for changes at the line. |
+| `practice/` | Practice. |
+| `field/` | The field in three views. `stadium.ts` is what's on it, `flat.ts` and `solid.ts` draw it. |
+| `files/` | Exports and imports, checked with zod. |
+| `worker/` | The simulator in a web worker, so the screen never waits for it. |
+| `ui/` | Colors, the pictures of mutants, and parts of screens. |
+| `data/` | The playbooks and tables the game comes with. |
+
+`sim`, `plays`, `teams`, `career`, `files` and `match/team.ts` don't touch the browser, so the server can import them as they are.
+
+The pages are in `src/routes/(mutant)/mutant-manager/`. They are laid out on a stage of 1440 by 810 that is scaled to fit the window, and aren't rendered on the server, since everything they show is in the player's browser.
+
+## Two forms of a play
+
+- `PlayModel` is what the editor changes and what is saved. Positions are in yards from the ball.
+- `RawPlay` is text, one line a step. The simulator, tapes and playbook data use it. `toRaw` and `fromRaw` go between them, and `parsePlay` checks it and gets it ready to run.
+
+## Saves
+
+- Careers, playbooks and practice teams are in IndexedDB (`storage.ts`). Settings are in localStorage.
+- A career is never changed in place. Each rule hands back a new one, and `state.svelte.ts` writes down the latest.
+- Every snap of the current season is kept as its two plays and its seed. A replay runs them again, so a change to the simulator changes old replays. Rosters and playbooks of the other teams are worked out from the career's seed for the same reason: a change to `teams/` changes them in careers that already exist.
+- A playbook that nobody has changed is saved as a reference to the game's own. An import that has the same plays as a playbook that's already here uses that one, whatever either is called, so copies don't pile up.
+
+## Online play (not built yet)
+
+What it has to do: a public queue for each cap, where you pick a team and a playbook from anything you can practice with. Private rooms by code, like Auction Tic-Tac-Toe's. Team and playbook can be changed between games, and both kinds have a rematch. The play clock is always on in public games, and on by default in private ones.
+
+It should start from the Mayhem Manager branch once that is merged, because it needs what was added to the rooms there: `clientId` with a grace period, so that a refresh isn't leaving, a view of the state for each viewer, events to one viewer, `guard`, `dispose` and timers.
+
+### Who knows what
+
+The server is the referee. Clients send what they want to do and show what comes back.
+
+| | The server | The one who called it | The other one |
+| --- | --- | --- | --- |
+| Playbook | yes | own | never, not even its names |
+| Call | yes | own | that it has been made |
+| Where they line up | yes | yes | once both can see it on the field |
+| Changes at the line | yes | own | never |
+| The snap | runs it | the frames | the frames |
+
+1. The offense calls a play. The server keeps it and tells the defense only how the offense lines up.
+2. The defense calls. Both now see where everyone stands.
+3. Both can make changes until the clock runs out or both are ready. Neither is told that the other changed anything.
+4. The server runs the snap and sends both the same `SnapResult`. It holds positions, not plays, about 9 kB of JSON or 3 kB compressed. A snap takes about 4 ms.
+
+So a client that has been tampered with has nothing to show that the player couldn't see anyway. A formation where a player stands somewhere else in one of the plays gives that play away, as it would on a real field. The editor moves him in all of them for that reason.
+
+### What the server checks
+
+When a team is picked:
+
+- its size, names and levels, with the schemas in `files/schema.ts`
+- that `payroll` is within `capOf` for the room's tier. Custom teams have no cap in practice, so the page should only offer the ones that fit
+- the playbook: at most nine formations of nine plays, players in legal places (`legalSpot`), each play readable (`parsePlay`)
+- that there's at least one play on each side that the team can run (`matchTeam` does this and the next one)
+
+When a play is called: that it's in the playbook and `canRun`, which covers the snap and everyone's Brains. The client sends its number, not the play.
+
+When something is changed at the line: that the script has the same steps in the same order, and that `changesBetween` is within what the player's spare Brains allow (`Editor.changesFor` has the sum, and should move to `plays/edit.ts` then).
+
+Messages need a size limit. A whole playbook is about 60 kB.
+
+### On the server
+
+- `src/server/games/mutant-manager/index.ts` extends the base class for game logic. It has a `GameState` from `newGame` and goes through lobby, offense calling, defense calling, line, snap and over. After a snap it waits as long as the snap takes to watch before the next clock starts.
+- `recordSnap` counts each snap, the same function the browser uses.
+- If the clock runs out on a call, the server makes it: a weighted pick from the usable plays on offense, `callDefense` on defense. At the line it just snaps.
+- Someone who is gone for longer than the grace period has Mack call for them the same way. Whoever is left can wait or take the win.
+- The state for a viewer has the score, the drives so far, the phase, when the clock runs out, and that viewer's own call, so a page that's reloaded can go on.
+
+### Queues and rooms
+
+- A queue is a list of who is waiting for each tier. When there are two, the server makes a room for them with fixed settings (9v9, that tier, clock on) and sends both its code. There's no rating.
+- The room is the same thing as a private one. Private rooms can also be 7v7 or 11v11, have the clock off, and have no cap if both want that.
+- Between games, each player can pick another team or playbook and says when they're ready. Two who are ready are a rematch, with home and away swapped.
+- Rooms are only in memory now, so a game is lost when the server restarts. That's fine for a start.
+
+### On the page
+
+`MatchScreen` only reads the public fields of `Match` and calls its methods. The part of `Match` that plays referee (`callDefense`, `snap`, `whistle`, `next`) moves behind an interface with two versions: the one there is, and one that sends messages and takes phases from the server. The field, the editor at the line, the scoreboard and the drive list stay as they are.

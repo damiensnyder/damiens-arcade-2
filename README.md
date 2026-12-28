@@ -20,7 +20,8 @@ src/
 │   │   ├── room.svelte.ts        # Room state management
 │   │   ├── auction-ttt/          # Auction Tic-Tac-Toe
 │   │   ├── daily-qless/          # Daily Q-less
-│   │   └── mayhem-manager/        # Mayhem Manager
+│   │   ├── mayhem-manager/        # Mayhem Manager
+│   │   └── mutant-manager/       # Mutant Manager (docs/mutant-manager.md)
 │   └── ws/
 │       ├── client.ts             # Client WebSocket wrapper with reconnect
 │       └── protocol.ts           # Message envelope types (Zod schemas)
@@ -28,7 +29,8 @@ src/
 │   ├── +page.svelte              # Arcade homepage
 │   ├── auction-tic-tac-toe/      # Game pages
 │   ├── daily-qless/              # Game page
-│   └── mayhem-manager/           # Game pages
+│   ├── mayhem-manager/           # Game pages
+│   └── (mutant)/mutant-manager/  # Game pages
 └── server/
     ├── index.ts                  # Custom Node server (HTTP + WebSocket)
     ├── ws.ts                     # WebSocket connection handler
