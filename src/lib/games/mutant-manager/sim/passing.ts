@@ -1,0 +1,677 @@
+// Passes: whether a man is open, where the throw goes, and who comes down with it.
+
+import * as C from './constants.js';
+import { clamp, exp, hypot, log, pow, round } from './math.js';
+import { meetingTime, unit } from './movement.js';
+import { reachTime, runFree, scrambleGain } from './carrier.js';
+import { inBox, type PassStep } from './play.js';
+import { distance, type Ball, type Player, type Snap, type Vec } from './state.js';
+import { fromFirstBallStep } from './steps.js';
+import { knockLoose, recoverer } from './tackling.js';
+
+interface Throw {
+	x: number;
+	y: number;
+	/** Seconds in the air. */
+	flight: number;
+	open: boolean;
+	/** Nobody can bat it down on the way. */
+	clear: boolean;
+	lob: boolean;
+}
+
+const throwSpeed = (p: Player) => C.BALL_SPEED + C.BALL_SPEED_PER_ARMS * p.arms;
+const longestThrow = (p: Player) => C.MAX_THROW + C.MAX_THROW_PER_ARMS * p.arms;
+
+function heightAt(t: number, flight: number, f: number): number {
+	return (
+		C.RELEASE_HEIGHT + (C.CATCH_HEIGHT - C.RELEASE_HEIGHT) * f + 0.5 * C.GRAVITY * t * (flight - t)
+	);
+}
+
+/** Share of the way there, and yards off the ground. */
+export function ballAt(
+	b: Ball,
+	now: number
+): { x: number; y: number; height: number; left: number } {
+	const flight = Math.max(1e-6, b.arrivesAt - b.thrownAt);
+	const t = clamp(now - b.thrownAt, 0, flight);
+	const f = clamp((now - b.thrownAt) / flight, 0, 1);
+	return {
+		x: b.fromX + (b.x - b.fromX) * f,
+		y: b.fromY + (b.y - b.fromY) * f,
+		height: heightAt(t, flight, t / flight),
+		left: hypot(b.x - b.fromX, b.y - b.fromY) * (1 - f)
+	};
+}
+
+// --- is he open?
+
+/**
+ * What a passer goes by: every defender, and the man he may throw to, where they were a moment ago and carried forward
+ * from there. Puts them there while `look` runs.
+ */
+function asSeen<T>(s: Snap, p: Player, to: Player | null, look: () => T): T {
+	const lag = Math.max(0, C.SEE_LAG - C.SEE_LAG_PER_EYES * (p.eyes - 3));
+	if (lag <= 0) return look();
+	const now = s.history.length - 1;
+	const moved = to ? [...s.defense, to] : s.defense;
+	const real = moved.map((q) => [q.x, q.y, q.vx, q.vy]);
+	for (const q of moved) {
+		const late = q === to ? lag * C.SEE_LAG_MATE : lag;
+		const ticks = late / C.DT;
+		const i = Math.trunc(ticks);
+		const f = ticks - i;
+		const side = q === to ? 'offense' : 'defense';
+		const a = s.history[Math.max(0, now - i)][side];
+		const b = s.history[Math.max(0, now - i - 1)][side];
+		const k = (q === to ? q.index : q.index - s.size) * 4;
+		const mix = (j: number) => a[k + j] * (1 - f) + b[k + j] * f;
+		q.vx = mix(2);
+		q.vy = mix(3);
+		q.x = mix(0) + q.vx * late;
+		q.y = mix(1) + q.vy * late;
+	}
+	const answer = look();
+	moved.forEach((q, i) => ([q.x, q.y, q.vx, q.vy] = real[i]));
+	return answer;
+}
+
+/** Would anyone be in the way of the ball while it is low enough to reach? */
+function laneClear(s: Snap, p: Player, x: number, y: number, flight: number): boolean {
+	const yards = hypot(x - p.x, y - p.y);
+	if (yards < 1e-6) return true;
+	const n = Math.max(2, Math.trunc(flight / 0.1));
+	for (let k = 1; k < n; k++) {
+		const t = (flight * k) / n;
+		const f = t / flight;
+		if (yards * (1 - f) <= C.BAT_END) break;
+		if (heightAt(t, flight, f) > C.BAT_HEIGHT) continue;
+		const bx = p.x + (x - p.x) * f;
+		const by = p.y + (y - p.y) * f;
+		for (const d of s.defense)
+			if (hypot(d.x + d.vx * t - bx, d.y + d.vy * t - by) <= C.BAT_RADIUS + 0.3) return false;
+	}
+	return true;
+}
+
+function throwAt(s: Snap, p: Player, to: Player, speed: number): Throw | null {
+	const flight = meetingTime(to.x, to.y, to.vx, to.vy, p.x, p.y, speed);
+	if (flight === null) return null;
+	const x = to.x + to.vx * flight;
+	const y = to.y + to.vy * flight;
+	let open =
+		x >= 0 && x <= s.width && y <= C.END_ZONE && hypot(x - p.x, y - p.y) <= longestThrow(p);
+	if (open) {
+		const margin =
+			Math.max(
+				C.OPEN_MARGIN_MIN,
+				C.OPEN_MARGIN -
+					C.OPEN_MARGIN_PER_ARMS * (p.arms - 3) -
+					C.OPEN_MARGIN_PER_HANDS * (to.hands - 3)
+			) - s.forcing;
+		open = !s.defense.some((d) => reachTime(s, d, x, y, C.OPEN_CONTEST_RADIUS) < flight + margin);
+	}
+	if (open) {
+		// nobody standing between him and the ball either
+		const [ux, uy, yards] = unit(x - to.x, y - to.y);
+		open =
+			yards <= 1 ||
+			!s.defense.some((d) => {
+				const rx = d.x - to.x;
+				const ry = d.y - to.y;
+				const along = rx * ux + ry * uy;
+				return (
+					0.3 < along && along < yards - 0.3 && Math.abs(rx * uy - ry * ux) < C.PATH_BLOCK_RADIUS
+				);
+			});
+	}
+	return { x, y, flight, open, clear: laneClear(s, p, x, y, flight), lob: false };
+}
+
+/** The throw he would make to a man right now: his hardest, over anyone in the lane, or a softer one that gains more. */
+function planThrow(s: Snap, p: Player, to: Player): Throw | null {
+	return asSeen(s, p, to, () => {
+		const top = throwSpeed(p);
+		let best = throwAt(s, p, to, top);
+		if (!best) return null;
+		if (!best.clear) {
+			const lob = throwAt(s, p, to, top * C.LOB);
+			if (lob?.clear) best = { ...lob, lob: true };
+			else best.open = false;
+		}
+		for (const speed of C.TOUCH_SPEEDS) {
+			if (speed >= top - 1) continue;
+			const soft = throwAt(s, p, to, speed);
+			if (soft?.open && soft.clear && (!best.open || soft.y > best.y + C.TOUCH_GAIN)) best = soft;
+		}
+		return best;
+	});
+}
+
+/** A toss to where he will be, level with the passer or behind him. */
+export function planBackward(p: Player, to: Player): Throw {
+	const yards = distance(to, p);
+	const speed = Math.max(C.PITCH_SPEED, Math.min(throwSpeed(p), yards * 1.6));
+	const t = meetingTime(to.x, to.y, to.vx, to.vy, p.x, p.y, speed) ?? yards / speed;
+	const x = to.x + to.vx * t;
+	const y = Math.min(to.y + to.vy * t, p.y);
+	return {
+		x,
+		y,
+		flight: Math.max(0.15, hypot(x - p.x, y - p.y) / speed),
+		open: true,
+		clear: true,
+		lob: false
+	};
+}
+
+// --- the throw
+
+/** How far a forward pass may drift, set so that throws to an open man are missed as often as MISS says. */
+function forwardError(p: Player, yards: number, flight: number, speed: number): number {
+	const M = C.MISS;
+	const u = clamp((p.arms - C.scaled(1)) / (C.scaled(9) - C.scaled(1)), 0, 1);
+	const short = Math.max(
+		0.005,
+		M.short.level1 * pow(M.short.level9 / M.short.level1, u) - M.shortCut
+	);
+	const long = M.long.level1 * pow(M.long.level9 / M.long.level1, u);
+	const v = (yards - M.shortYards) / (M.longYards + M.longYardsPerArms * p.arms - M.shortYards);
+	let share =
+		v > 0
+			? Math.min(0.95, short + (long - short) * Math.min(M.past, v))
+			: short * Math.max(0.05, yards / M.shortYards);
+	share *= M.still + (1 - M.still) * pow(Math.min(1, speed / M.fullSpeed), 2);
+	const chased =
+		M.chase * pow(Math.max(0, flight - C.BALL_READ), M.chasePower) * pow(M.chaseArms, 3 - p.arms);
+	return (M.reach + chased) / Math.sqrt(-1.49 * log(share));
+}
+
+function backwardError(p: Player, yards: number): number {
+	const L = C.LATERAL;
+	return (
+		((L.base + L.perYard * yards) * Math.max(0.2, 1 + L.perArms * (3 - p.arms)) +
+			L.longPerYard * Math.max(0, yards - L.longYards - L.longYardsPerArms * p.arms)) *
+		L.error
+	);
+}
+
+export function throwBall(s: Snap, p: Player, to: Player, plan: Throw): void {
+	let { x, y } = plan;
+	const { flight } = plan;
+	let yards = hypot(x - p.x, y - p.y);
+	const backward = y <= p.y + 1e-6;
+	if (!backward && yards > longestThrow(p)) {
+		// past his range, it comes down short
+		const k = longestThrow(p) / yards;
+		x = p.x + (x - p.x) * k;
+		y = p.y + (y - p.y) * k;
+		yards *= k;
+	}
+	let error = backward
+		? backwardError(p, yards)
+		: forwardError(p, yards, flight, hypot(to.vx, to.vy));
+	let [ux, uy] = unit(x - p.x, y - p.y);
+	// a free man in his face throws him off, most of all one in the path of the ball
+	let pressured = false;
+	let worst = 0;
+	for (const d of s.defense) {
+		if (s.engagements.has(d.index)) continue;
+		const [dx, dy, gap] = unit(d.x - p.x, d.y - p.y);
+		if (gap > C.PRESSURE_RADIUS) continue;
+		pressured = true;
+		const close = Math.min(
+			1,
+			(C.PRESSURE_RADIUS - gap) / (C.PRESSURE_RADIUS - C.PRESSURE_FULL_RADIUS)
+		);
+		const inPath = clamp(
+			(dx * ux + dy * uy - C.PRESSURE_COS_OFF) / (C.PRESSURE_COS_FULL - C.PRESSURE_COS_OFF),
+			0,
+			1
+		);
+		worst = Math.max(worst, close * (C.PRESSURE_OFF_PATH + (1 - C.PRESSURE_OFF_PATH) * inPath));
+	}
+	error *= 1 + (C.PRESSURE_ERROR - 1) * worst;
+	if (!backward) {
+		const side = clamp(error, C.AIM_INSIDE_MIN, C.AIM_INSIDE_MAX);
+		x = clamp(x, side, s.width - side);
+		y = Math.min(y, C.END_ZONE - side);
+		[ux, uy] = unit(x - p.x, y - p.y);
+	}
+	const aimX = x;
+	const aimY = y;
+	const along = s.rng.gauss(0, error);
+	const across = s.rng.gauss(0, error * 0.7);
+	x += ux * along - uy * across;
+	y += uy * along + ux * across;
+	if (backward) y = Math.min(y, p.y);
+	const off = hypot(x - aimX, y - aimY);
+	if (!backward) {
+		if ((x >= -C.HIGH_BALL && x < 0) || (x > s.width && x <= s.width + C.HIGH_BALL))
+			x = clamp(x, C.HIGH_BALL_BACK, s.width - C.HIGH_BALL_BACK);
+		if (y > C.END_ZONE && y <= C.END_ZONE + C.HIGH_BALL) y = C.END_ZONE - C.HIGH_BALL_BACK;
+	}
+	s.ball = {
+		inAir: true,
+		fromX: p.x,
+		fromY: p.y,
+		x,
+		y,
+		aimX,
+		aimY,
+		off,
+		thrownAt: s.t,
+		arrivesAt: s.t + flight,
+		backward,
+		target: to,
+		passer: p,
+		reachedAt: new Map(),
+		batTried: new Set()
+	};
+	s.holder = null;
+	const what = {
+		from: p.index,
+		to: to.index,
+		x: round(x, 1),
+		y: round(y, 1),
+		flight: round(flight, 2)
+	};
+	if (backward) return s.log({ type: 'pitch', ...what });
+	s.thrown = true;
+	const crowd = s.defense.filter(
+		(d) => hypot(d.x + d.vx * flight - x, d.y + d.vy * flight - y) <= 2.5
+	).length;
+	s.log({
+		type: 'throw',
+		...what,
+		open: plan.open,
+		lob: plan.lob,
+		pressured,
+		off: round(off, 1),
+		crowd
+	});
+}
+
+// --- the passer
+
+function pocket(s: Snap, p: Player): Vec {
+	let vx = 0;
+	let vy = 0;
+	for (const d of s.defense) {
+		if (s.engagements.has(d.index)) continue;
+		const [ux, uy, gap] = unit(p.x - d.x, p.y - d.y);
+		if (gap <= 0 || gap >= C.POCKET_RADIUS) continue;
+		const w = (C.POCKET_RADIUS - gap) / C.POCKET_RADIUS;
+		vx += ux * w;
+		vy += uy * w;
+	}
+	let [ux, uy, m] = unit(vx, vy);
+	if (m < 1e-6) return [0, 0];
+	if (p.y > s.los - 1.5 && uy > 0) uy = 0;
+	const speed = C.POCKET_SPEED * p.top;
+	return [ux * speed, uy * speed];
+}
+
+/** Tosses it back to the first of his men who is level or behind and has nobody close. */
+function throwBackward(s: Snap, p: Player, step: PassStep): boolean {
+	const named = step.reads.map((r) => s.byId.get(r.to)!);
+	for (const q of step.any ? new Set([...named, ...s.offense]) : named) {
+		if (q === p || q.engaged || q.y > p.y) continue;
+		const plan = planBackward(p, q);
+		if (
+			s.defense.every(
+				(d) => hypot(d.x + d.vx * plan.flight - plan.x, d.y + d.vy * plan.flight - plan.y) > 2
+			)
+		) {
+			throwBall(s, p, q, plan);
+			return true;
+		}
+	}
+	return false;
+}
+
+export function lookToPass(s: Snap, p: Player, step: PassStep): Vec | null {
+	if (s.holder !== p || s.ball?.inAir) return null;
+	const { reads } = step;
+	const m = p.memory;
+	if (s.caught && !reads[0]?.always) {
+		// after a catch he runs with it until somebody is level or behind and free
+		if (s.t - p.startedAt > 2 || throwBackward(s, p, step)) return null;
+		return runFree(s, p);
+	}
+	const read = reads[m.read ?? 0];
+	if (read?.always && (!s.thrown || s.caught) && read.to !== p.id) {
+		const q = s.byId.get(read.to)!;
+		const back = q.y <= p.y;
+		if (s.thrown) {
+			if (!back) return s.t - p.startedAt <= 2 ? runFree(s, p) : null;
+			throwBall(s, p, q, planBackward(p, q));
+			return null;
+		}
+		const plan = back ? planBackward(p, q) : p.y < s.los ? planThrow(s, p, q) : null;
+		if (plan) {
+			p.passer ||= !back;
+			throwBall(s, p, q, plan);
+			return null;
+		}
+	}
+	if (s.thrown) return null;
+	if (p.y >= s.los) {
+		throwBackward(s, p, step);
+		return null;
+	}
+	p.passer = true;
+	if (m.read === undefined) {
+		m.read = 0;
+		m.readAt = s.t;
+		m.dropY ??= p.y;
+	}
+	if (s.t >= (m.scrambleCheckAt ?? 0)) {
+		m.scrambleCheckAt = s.t + 0.1;
+		const rushed = s.defense.some(
+			(d) => !s.engagements.has(d.index) && distance(d, p) <= C.PANIC_RADIUS
+		);
+		const lane = scrambleGain(s, p) >= C.SCRAMBLE_GAIN;
+		if (rushed && !lane) {
+			// he'll take a tighter window rather than a sack
+			s.forcing = C.PANIC_MARGIN;
+			let to: Player | null = null;
+			let plan: Throw | null = null;
+			for (const r of reads) {
+				if (r.to === p.id) continue;
+				plan = planThrow(s, p, (to = s.byId.get(r.to)!));
+				if (plan?.open) break;
+			}
+			s.forcing = 0;
+			if (to && plan?.open) {
+				throwBall(s, p, to, plan);
+				return null;
+			}
+		}
+		if (rushed || lane) {
+			s.log({ type: 'scramble', who: p.index, why: rushed ? 'pressure' : 'lane' });
+			p.runningFree = true;
+			return runFree(s, p);
+		}
+	}
+	// he works down his reads, and keeps the ones he has looked at in view
+	const openSince = (m.openSince ??= new Map());
+	for (let i = 0; i <= m.read && i < reads.length; i++) {
+		const { to, clear } = reads[i];
+		if (to === p.id) continue;
+		const q = s.byId.get(to)!;
+		let plan: Throw | null = null;
+		if (clear) {
+			if (
+				!asSeen(s, p, null, () => s.defense.some((d) => inBox(d.x - s.ballX, d.y - s.los, clear)))
+			) {
+				plan = planThrow(s, p, q);
+				if (plan && hypot(plan.x - p.x, plan.y - p.y) > longestThrow(p)) plan = null;
+			}
+		} else {
+			plan = planThrow(s, p, q);
+			if (!plan?.open) plan = null;
+		}
+		if (!plan) openSince.delete(i);
+		else {
+			if (!openSince.has(i)) openSince.set(i, s.t);
+			if (s.t - openSince.get(i)! >= C.SEE_OPEN + s.beat - 1e-9) {
+				throwBall(s, p, q, plan);
+				return null;
+			}
+		}
+	}
+	if (m.read < reads.length) {
+		if (s.t - m.readAt! >= C.READ_DWELL) {
+			m.readAt = s.t;
+			if (m.read + 1 < reads.length || step.any) m.read++;
+		}
+	} else if (step.any && s.t >= (m.anyCheckAt ?? 0)) {
+		m.anyCheckAt = s.t + 0.1;
+		const since = (m.anyOpenSince ??= new Map());
+		const recognize = Math.max(0.2, C.ANY_RECOGNIZE - C.ANY_RECOGNIZE_PER_EYES * (p.eyes - 3));
+		let best: { to: Player; plan: Throw } | null = null;
+		for (const q of s.offense) {
+			if (q === p || q.engaged || q.blocking) continue;
+			const plan = planThrow(s, p, q);
+			if (plan?.open) {
+				if (!since.has(q.index)) since.set(q.index, s.t);
+				if (s.t - since.get(q.index)! >= recognize - 1e-9 && (!best || plan.y > best.plan.y))
+					best = { to: q, plan };
+			} else since.delete(q.index);
+		}
+		if (best) {
+			throwBall(s, p, best.to, best.plan);
+			return null;
+		}
+	}
+	return pocket(s, p);
+}
+
+// --- the ball in the air
+
+export function runUnderBall(s: Snap, p: Player, b: Ball): Vec {
+	const read = s.t - b.thrownAt >= p.ballRead;
+	const [ux, uy, d] = unit((read ? b.x : b.aimX) - p.x, (read ? b.y : b.aimY) - p.y);
+	if (d < 0.05) return [0, 0];
+	const speed = Math.min(p.top, d / Math.max(b.arrivesAt - s.t, C.DT));
+	return [ux * speed, uy * speed];
+}
+
+function incomplete(
+	s: Snap,
+	why: Extract<(typeof s.events)[number], { type: 'incomplete' }>['why'],
+	x: number,
+	y: number,
+	by?: Player
+): true {
+	s.log({ type: 'incomplete', why, ...(by && { by: by.index }), x: round(x, 1), y: round(y, 1) });
+	return s.finish('incomplete', null);
+}
+
+function intercept(s: Snap, d: Player, x: number, y: number, tipped = false): true {
+	s.log({
+		type: 'interception',
+		by: d.index,
+		...(tipped && { tipped }),
+		x: round(x, 1),
+		y: round(y, 1)
+	});
+	return s.finish('interception', null, x, y);
+}
+
+/** A backward pass on the ground is a live ball. */
+function looseBall(s: Snap, p: Player, x: number, y: number, why: string, by?: Player): true {
+	const q = recoverer(s, x, y);
+	const at = { x: round(x, 1), y: round(y, 1) };
+	if (q.side === 'D') {
+		s.log({
+			type: 'fumble',
+			carrier: p.index,
+			...(by && { by: by.index }),
+			recovered: q.index,
+			why,
+			...at
+		});
+		return s.finish('fumble', null, x, y);
+	}
+	s.log({ type: 'bobble', who: p.index, why, recovered: q.index, ...at });
+	return s.finish('tackle', q, clamp(x, 0, s.width), y);
+}
+
+/** Defenders under a low ball may get a hand on it. */
+export function batBall(s: Snap, b: Ball): boolean {
+	const { x, y, height, left } = ballAt(b, s.t);
+	if (left <= C.BAT_END || height > C.BAT_HEIGHT) return false;
+	const near = s.defense
+		.map((d) => ({ d, gap: hypot(d.x - x, d.y - y) }))
+		.sort((a, c) => a.gap - c.gap);
+	for (const { d, gap } of near) {
+		if (
+			gap > C.BAT_RADIUS ||
+			b.batTried.has(d.index) ||
+			(s.engagements.has(d.index) && height > 2.2)
+		)
+			continue;
+		b.batTried.add(d.index);
+		if (s.rng.random() < 1 - (C.BAT + C.BAT_PER_HANDS * (d.hands - 3))) continue;
+		b.inAir = false;
+		if (s.rng.random() >= 1 - (C.BAT_TIPPED + 0.02 * (d.hands - 3)))
+			return intercept(s, d, x, y, true);
+		return b.backward
+			? looseBall(s, b.target, x, y, 'batted down', d)
+			: incomplete(s, 'batted down', x, y, d);
+	}
+	return false;
+}
+
+const bestHands = (players: Player[]) => players.reduce((a, b) => (b.hands > a.hands ? b : a));
+const pickChance = (d: Player) =>
+	C.PICK_RATE * (C.PICK_FREE + C.PICK_FREE_PER_HANDS * (d.hands - 3));
+
+/** The men who can reach a ball, the one it was meant for first. */
+function receiversNear(s: Snap, b: Ball): Player[] {
+	const gap = (p: Player) => hypot(p.x - b.x, p.y - b.y);
+	return s.offense
+		.filter((p) => gap(p) <= p.catchRadius)
+		.sort((p, q) => +(q === b.target) - +(p === b.target) || gap(p) - gap(q) || p.index - q.index);
+}
+
+/** The ball comes down. True once that ends the play. */
+export function landBall(s: Snap, b: Ball): boolean {
+	b.inAir = false;
+	if (b.backward) return landBackward(s, b);
+	const { x, y } = b;
+	if (x < 0 || x > s.width || y > C.END_ZONE) return incomplete(s, 'out of bounds', x, y);
+	const r = receiversNear(s, b)[0];
+	const gapTo = (p: Player) => hypot(p.x - x, p.y - y);
+	if (!r) {
+		const near = s.defense.filter((d) => gapTo(d) <= C.DEFENDER_CATCH_RADIUS);
+		if (!near.length) return incomplete(s, 'nobody there', x, y);
+		const d = bestHands(near);
+		return s.rng.random() >= 1 - pickChance(d)
+			? intercept(s, d, x, y)
+			: incomplete(s, 'broken up', x, y, d);
+	}
+	// every free defender near the ball gets a try, the likeliest first
+	const rivals = s.defense.filter(
+		(d) => !s.engagements.has(d.index) && gapTo(d) <= C.CONTEST_RANGE
+	);
+	const [ux, uy] = unit(x - b.fromX, y - b.fromY);
+	const receiverAt = b.reachedAt.get(r.index) ?? 99;
+	const K = C.CONTEST;
+	const tries = rivals
+		.map((d) => {
+			const gap = gapTo(d);
+			const first = (b.reachedAt.get(d.index) ?? 99) < receiverAt;
+			const inPath = ((x - d.x) * ux + (y - d.y) * uy) / Math.max(gap, K.pathYards);
+			const arms = b.passer.arms;
+			const z =
+				K.base -
+				(arms < 3 ? K.perLowArms : K.perArms) * (arms - 3) -
+				K.perYard * gap -
+				K.perHands * (r.hands - 3) +
+				K.perOff * (Math.min(b.off, K.offMax) - 1) +
+				K.perDefenderHands * (d.hands - 3) +
+				K.perDefenderPecs * (d.pecs - 3) +
+				(first || gap < gapTo(r) ? K.closer : 0) +
+				K.crowd * (rivals.length - 1) +
+				K.path * inPath +
+				K.lowHands * pow(Math.max(0, 3 - r.hands), 2) * Math.max(0, 1 - gap / K.lowHandsYards);
+			return {
+				d,
+				first,
+				chance: clamp(1 / (1 + exp(-z)), 0, 0.9),
+				onBall: clamp(
+					1 - Math.max(0, gap - C.CONTEST_FULL) / (C.CONTEST_RANGE - C.CONTEST_FULL),
+					0,
+					1
+				)
+			};
+		})
+		.sort((a, c) => c.chance - a.chance || a.d.index - c.d.index);
+	for (const { d, first, chance, onBall } of tries) {
+		if (s.rng.random() < 1 - chance) continue;
+		const pick =
+			C.PICK_RATE *
+			(onBall *
+				(C.PICK_CONTEST +
+					C.PICK_CONTEST_PER_HANDS * (d.hands - 3) +
+					(first ? C.PICK_CONTEST_FIRST : 0)) +
+				C.PICK_CROWD * (rivals.length - 1));
+		return s.rng.random() >= 1 - pick ? intercept(s, d, x, y) : incomplete(s, 'broken up', x, y, d);
+	}
+	if (tries.length) s.log({ type: 'contested', winner: r.index, loser: tries[0].d.index });
+	if (s.rng.random() >= catchChance(r, b)) return incomplete(s, 'dropped', x, y, r);
+	return catchBall(s, r, b);
+}
+
+function catchChance(r: Player, b: Ball): number {
+	const yards = hypot(b.x - b.fromX, b.y - b.fromY);
+	// an easy short throw is hard to drop
+	const hard =
+		Math.max(0.2, 1 - C.CATCH_PENALTY_CUT * (r.hands - 3)) *
+		clamp(pow(yards / C.SHORT_THROW, 2), 0.1, 1);
+	const p =
+		C.CATCH +
+		C.CATCH_PER_HANDS * (r.hands - 3) -
+		hard * C.CATCH_STRIDE * Math.min(1, hypot(r.vx, r.vy) / r.top) -
+		hard * C.CATCH_REACH * Math.min(1, hypot(r.x - b.x, r.y - b.y) / r.catchRadius);
+	return Math.max(0.05, Math.min(0.995, p));
+}
+
+function catchBall(s: Snap, r: Player, b: Ball): boolean {
+	s.holder = r;
+	s.caught = true;
+	s.caughtAt = s.t;
+	s.catcher = r;
+	// with a hook and lateral he still has a pitch to make
+	r.queue = fromFirstBallStep(r);
+	r.runningFree = !r.queue.length;
+	r.current = null;
+	const speed = hypot(r.vx, r.vy);
+	const most = clamp(C.CATCH_SPEED - C.STRIDE_PER_OFF * (b.off - 0.6), 0.25, 0.9) * r.top;
+	if (speed > most) {
+		r.vx = (r.vx * most) / speed;
+		r.vy = (r.vy * most) / speed;
+	}
+	s.log({ type: 'catch', by: r.index, x: round(r.x, 1), y: round(r.y, 1) });
+	if (r.y >= 0) {
+		const hitters = s.defense.filter(
+			(d) => !s.engagements.has(d.index) && distance(d, r) <= d.reach
+		);
+		if (knockLoose(s, r, hitters)) return true;
+		s.log({ type: 'touchdown', by: r.index });
+		return s.finish('td', r);
+	}
+	return s.t >= C.PLAY_TIME && s.finish('time', r);
+}
+
+function landBackward(s: Snap, b: Ball): boolean {
+	const { x, y, target } = b;
+	if (x < 0 || x > s.width) {
+		s.log({ type: 'out_of_bounds', carrier: target.index, x: round(x, 1), y: round(y, 1) });
+		return s.finish('tackle', target, clamp(x, 0, s.width), y);
+	}
+	const gapTo = (p: Player) => hypot(p.x - x, p.y - y);
+	const r = receiversNear(s, b)[0];
+	const rivals = s.defense.filter(
+		(d) => gapTo(d) <= C.DEFENDER_CATCH_RADIUS && !s.engagements.has(d.index)
+	);
+	if (rivals.length && (!r || Math.min(...rivals.map(gapTo)) < gapTo(r))) {
+		const d = bestHands(rivals);
+		return s.rng.random() < pickChance(d)
+			? intercept(s, d, x, y)
+			: looseBall(s, target, x, y, 'broken up', d);
+	}
+	if (!r) return looseBall(s, target, x, y, 'nobody there');
+	const drop =
+		Math.max(0.002, C.PITCH_DROP - C.PITCH_DROP_PER_HANDS * (r.hands - 3)) *
+		(1 + gapTo(r) / r.catchRadius);
+	if (s.rng.random() < drop) return looseBall(s, r, x, y, 'dropped');
+	s.holder = r;
+	s.handedOff = true;
+	s.log({ type: 'caught pitch', by: r.index, x: round(r.x, 1), y: round(r.y, 1) });
+	return false;
+}
