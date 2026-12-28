@@ -11,17 +11,12 @@ import {
 	type NamedPlay,
 	type Side
 } from '../plays/model.js';
+import type { Playbook } from '../plays/playbooks.js';
 import { AWAY, HOME, type GameState, type Pair, type TapedSnap, type Team } from '../sim/game.js';
 import { parsePlay, type RawPlay } from '../sim/play.js';
 import type { KeyedFixture } from './rules.js';
 import { ownBook, squadOf } from './season.js';
 import type { Career, PlayedGame } from './types.js';
-
-/** A playbook kept outside of any career, for practice and for teams that pick it. */
-export interface Playbook extends Book {
-	id: string;
-	name: string;
-}
 
 /** A play as the simulator reads it. */
 export function rawOf(side: Side, play: NamedPlay, size: TeamSize): RawPlay {
