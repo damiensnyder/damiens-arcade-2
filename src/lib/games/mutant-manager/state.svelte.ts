@@ -12,18 +12,20 @@ import {
 	type KeyedFixture,
 	type NewCareer
 } from './career/rules.js';
-import { recordGame, teamCard } from './career/games.js';
+import { recordGame, teamFor } from './career/games.js';
 import { seasonOf, standings } from './career/season.js';
 import type { Career } from './career/types.js';
+import { Match } from './match/match.svelte.js';
+import { cardOf, type MatchTeam, type TeamCard } from './match/team.js';
 import { loadPlays } from './data/index.js';
 import { importCareer } from './files/career.js';
 import type { Part } from './parts.js';
-import type { Pair } from './sim/game.js';
+import { AWAY, HOME, type Pair } from './sim/game.js';
 import { shelfFor, type Shelf } from './shelf.svelte.js';
 import * as storage from './storage.js';
 import type { CareerEntry, FieldView, Settings } from './storage.js';
 import { ask } from './worker/client.svelte.js';
-import type { FinishedGame, Progress } from './worker/protocol.js';
+import type { Progress } from './worker/protocol.js';
 
 class MutantManager {
 	settings = $state<Settings>(storage.loadSettings());
@@ -39,6 +41,9 @@ class MutantManager {
 	live = $state<Record<string, Progress>>({});
 	/** The player's own game, while it's played without them. */
 	simulating = $state<string | null>(null);
+
+	/** The player's own game, from the first snap until it's over. It's gone when the page is closed. */
+	session = $state.raw<{ key: string; match: Match } | null>(null);
 
 	/** The simulator couldn't be loaded. */
 	broken = $state(false);
@@ -83,6 +88,7 @@ class MutantManager {
 		this.stopGame = null;
 		this.busy = false;
 		this.simulating = null;
+		this.session = null;
 		this.live = {};
 		this.career = null;
 		this.shelf = null;
@@ -213,21 +219,58 @@ class MutantManager {
 		void this.work();
 	}
 
-	/** Files a game the player has just finished. */
-	finishMine(fixture: KeyedFixture, game: FinishedGame, cards: Parameters<typeof recordGame>[3]) {
-		this.update((c) => recordGame(c, fixture, game, cards));
-		void this.work();
+	/** The player's game this week, begun if it hasn't been yet. */
+	play(): Match | null {
+		const { career, shelf } = this;
+		const fixture = career && gameNow(career);
+		if (!fixture || career.games[fixture.key]) return null;
+		if (this.session?.key === fixture.key) return this.session.match;
+		const match = new Match({
+			size: career.size,
+			teams: [fixture.home, fixture.away].map((team) =>
+				teamFor(career, team, shelf!.books)
+			) as Pair<MatchTeam>,
+			mine: fixture.home === career.city ? HOME : AWAY,
+			playClock: () => this.settings.playClock,
+			onfinish: ({ record }) => {
+				this.session = null;
+				if (this.career?.id !== career.id) return;
+				this.update((c) => recordGame(c, fixture, record.game, record.cards));
+				void this.work();
+			}
+		});
+		this.session = { key: fixture.key, match };
+		return match.begin();
+	}
+
+	/** Mack plays the rest of a game that the player has left. */
+	async finishSession(): Promise<void> {
+		const { session } = this;
+		if (!session) return;
+		this.simulating = session.key;
+		try {
+			await session.match.finish();
+		} finally {
+			this.simulating = null;
+		}
+	}
+
+	/** Where to look at a game that has just been finished. */
+	afterGame(key: string): string {
+		const { id, phase } = this.career!;
+		const base = `/mutant-manager/career/${id}`;
+		return phase === 'over' ? `${base}/end` : `${base}/schedule?game=${key}`;
 	}
 
 	private async playInBackground(fixture: KeyedFixture, track = false): Promise<void> {
 		const career = this.career!;
 		const books = this.shelf!.books;
-		const cards = [fixture.home, fixture.away].map((team) => teamCard(career, team, books)) as Pair<
-			ReturnType<typeof teamCard>
-		>;
+		const cards = [fixture.home, fixture.away].map((team) =>
+			cardOf(teamFor(career, team, books))
+		) as Pair<TeamCard>;
 		const job = ask('game', { size: career.size, cards }, (p) => (this.live[fixture.key] = p));
 		if (track) this.stopGame = job.stop;
-		const game = await job.answer;
+		const { game } = await job.answer;
 		if (this.career?.id !== career.id) return;
 		this.update((c) => recordGame(c, fixture, game, cards));
 	}

@@ -1,36 +1,14 @@
 // Between a career and the simulator: what a team brings to a game, and what is kept of one.
 
-import { PARTS, type Levels, type Mutant, type TeamSize } from '../parts.js';
-import { playsFor } from '../data/index.js';
-import {
-	canSnap,
-	knows,
-	toRaw,
-	type Book,
-	type Formation,
-	type NamedPlay,
-	type Side
-} from '../plays/model.js';
+import { PARTS, type Levels } from '../parts.js';
+import { canRun, matchTeam, type MatchTeam, type TeamCard } from '../match/team.js';
+import type { Book, Formation, Side } from '../plays/model.js';
 import type { Playbook } from '../plays/playbooks.js';
 import { AWAY, HOME, type GameState, type Pair, type TapedSnap, type Team } from '../sim/game.js';
-import { parsePlay, type RawPlay } from '../sim/play.js';
+import type { RawPlay } from '../sim/play.js';
 import type { KeyedFixture } from './rules.js';
 import { ownBook, squadOf } from './season.js';
 import type { Career, PlayedGame } from './types.js';
-
-/** A play as the simulator reads it. */
-export function rawOf(side: Side, play: NamedPlay, size: TeamSize): RawPlay {
-	return toRaw(side, play.m, side === 'D' ? playsFor(size).opener : null);
-}
-
-/** Whether these mutants can run it: someone to snap the ball, and the Brains for every part. */
-export function canRun(side: Side, play: NamedPlay, team: readonly Mutant[]): boolean {
-	if (side === 'O' && !canSnap(play.m)) return false;
-	return knows(
-		play.m,
-		team.map((m) => m.brains)
-	);
-}
 
 /**
  * The formations a team takes into a game. The player's come from the playbook picked in practice, as long as there is
@@ -47,47 +25,12 @@ export function gameBook(career: Career, team: string, shelf: readonly Playbook[
 	return { O: pick('O'), D: pick('D') };
 }
 
-export interface TeamCard {
-	men: Levels[];
-	offense: { raw: RawPlay; weight: number }[];
-	defense: RawPlay[];
-}
-
-/** Everything the simulator needs to know about a team, in a form that can be sent to it. */
-export function teamCard(career: Career, team: string, shelf: readonly Playbook[]): TeamCard {
-	const men = squadOf(career, team);
-	const book = gameBook(career, team, shelf);
-	const isPlayer = team === career.city;
-	const list = (side: Side) => {
-		const all = (formations: Formation[]) =>
-			formations.flatMap((f) =>
-				f.plays.map((p) => ({
-					play: p,
-					weight: (f.w || 1 / Math.max(1, formations.length)) * (p.w || 1 / f.plays.length)
-				}))
-			);
-		const usable = ({ play }: { play: NamedPlay }) =>
-			!isPlayer || (canRun(side, play, men) && isReadable(side, play, career.size));
-		const picked = all(book[side]).filter(usable);
-		return picked.length ? picked : all(ownBook(career, team)[side]).filter(usable);
-	};
-	return {
-		men: men.map(levelsOf),
-		offense: list('O').map(({ play, weight }) => ({ raw: rawOf('O', play, career.size), weight })),
-		defense: list('D').map(({ play }) => rawOf('D', play, career.size))
-	};
-}
-
-function isReadable(side: Side, play: NamedPlay, size: TeamSize): boolean {
-	try {
-		return !!parsePlay(rawOf(side, play, size), side, size);
-	} catch {
-		return false;
-	}
-}
-
-const levelsOf = (m: Mutant): Levels =>
-	Object.fromEntries(PARTS.map((part) => [part, m[part]])) as Levels;
+/** A team of a career as it comes to a game. */
+export const teamFor = (career: Career, team: string, shelf: readonly Playbook[]): MatchTeam =>
+	matchTeam(team, squadOf(career, team), gameBook(career, team, shelf), career.size, {
+		spare: ownBook(career, team),
+		checked: team === career.city
+	});
 
 // ---------- what is kept of a game
 

@@ -6,7 +6,8 @@ import { hash, randomFrom } from '../random.js';
 import type { Book, Side } from '../plays/model.js';
 import type { RawPlay, RawStep, PlayerId } from '../sim/play.js';
 import type { Pair, TapedSnap, Team } from '../sim/game.js';
-import { packTape, rawOf } from '../career/games.js';
+import { packTape } from '../career/games.js';
+import { rawOf } from '../match/team.js';
 import { allGames } from '../career/rules.js';
 import { ownBook } from '../career/season.js';
 import type { Career, NewsItem, PlayedGame } from '../career/types.js';
@@ -261,7 +262,7 @@ function gamesFrom(career: Career, S: OldCareer, routes: OldRoutes) {
 		if (!b) {
 			const own: Book = ownBook(career, t);
 			const list = (side: Side) =>
-				own[side].flatMap((f) => f.plays.map((p) => rawOf(side, p, career.size)));
+				own[side].flatMap((f) => f.plays.map((p) => rawOf(side, p.m, career.size)));
 			books.set(t, (b = { O: list('O'), D: list('D') }));
 		}
 		return b;

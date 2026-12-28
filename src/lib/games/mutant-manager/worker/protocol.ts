@@ -6,7 +6,8 @@ import type { Met } from '../sim/coordinator.js';
 import type { GameState, Pair } from '../sim/game.js';
 import type { RawPlay } from '../sim/play.js';
 import type { Outcome, SnapResult } from '../sim/result.js';
-import type { TeamCard } from '../career/games.js';
+import type { TeamCard } from '../match/team.js';
+import type { Drive } from '../sim/log.js';
 
 export interface SnapQuestion {
 	size: TeamSize;
@@ -38,7 +39,16 @@ export interface CallAnswer {
 	/** By defense. */
 	keys: string[];
 }
-export type FinishedGame = Pick<GameState, 'score' | 'box' | 'drives' | 'tape'>;
+export interface GameQuestion {
+	size: TeamSize;
+	cards: Pair<TeamCard>;
+	/** To go on with a game from here. */
+	from?: GameAnswer;
+}
+export interface GameAnswer {
+	game: GameState;
+	log: Drive[];
+}
 export interface Progress {
 	score: Pair<number>;
 	drive: number;
@@ -48,11 +58,7 @@ export type Tested = { outcome: Outcome; yards: number };
 export interface Jobs {
 	snap: { ask: SnapQuestion; answer: SnapResult; progress: never };
 	call: { ask: CallQuestion; answer: CallAnswer; progress: never };
-	game: {
-		ask: { size: TeamSize; cards: Pair<TeamCard> };
-		answer: FinishedGame;
-		progress: Progress;
-	};
+	game: { ask: GameQuestion; answer: GameAnswer; progress: Progress };
 	/** The same few snaps many times. */
 	test: {
 		ask: { snaps: SnapQuestion[] };

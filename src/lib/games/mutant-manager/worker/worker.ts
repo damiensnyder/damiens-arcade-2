@@ -1,6 +1,7 @@
 import type { TeamSize } from '../parts.js';
 import { draw, weigh, type CoordinatorData } from '../sim/coordinator.js';
 import { newGame, playSnap, type Pair, type Side } from '../sim/game.js';
+import { logSnap } from '../sim/log.js';
 import { flipDefense, parsePlay } from '../sim/play.js';
 import { Rng } from '../sim/rng.js';
 import type { SnapResult } from '../sim/result.js';
@@ -62,7 +63,7 @@ const handlers: Handlers = {
 		return { calls, formation: odds.formation, keys: odds.keys };
 	},
 
-	async game({ size, cards }, id, progress) {
+	async game({ size, cards, from }, id, progress) {
 		const data = await coordinatorFor(size);
 		const sides = cards.map((card): Side => ({
 			men: card.men,
@@ -72,19 +73,21 @@ const handlers: Handlers = {
 			})),
 			defense: card.defense.map((raw) => parsePlay(raw, 'D', size))
 		})) as Pair<Side>;
-		const game = newGame(size);
+		const game = from?.game ?? newGame(size);
+		let log = from?.log ?? [];
 		let last = Date.now();
 		while (!game.over) {
+			const before = { ...game };
 			const { drive } = game;
-			playSnap(game, sides, data);
+			const { result, summary } = playSnap(game, sides, data);
+			log = logSnap(log, before, result, summary, game.score);
 			if (game.drive !== drive) progress({ score: game.score, drive });
 			if (Date.now() - last < PATIENCE) continue;
 			await breathe();
 			if (stopped.has(id)) return undefined;
 			last = Date.now();
 		}
-		const { score, box, drives, tape } = game;
-		return { score, box, drives, tape };
+		return { game, log };
 	},
 
 	async test({ snaps }, id, progress) {

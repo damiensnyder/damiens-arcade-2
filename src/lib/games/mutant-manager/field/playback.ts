@@ -32,7 +32,8 @@ export class Playback {
 		readonly result: SnapResult,
 		all: readonly FieldMan[],
 		offense: 0 | 1,
-		private line: number
+		private line: number,
+		cut = false
 	) {
 		const size = (all.length / 2) as 7 | 9 | 11;
 		this.half = halfWidth(size);
@@ -43,8 +44,9 @@ export class Playback {
 		});
 		this.from = this.men.map((m, i) => {
 			const [x, y] = this.placeOf(i, 0);
-			return [m.x - x, m.y - y];
+			return cut ? [0, 0] : [m.x - x, m.y - y];
 		});
+		if (cut) this.show(0);
 	}
 
 	get over(): boolean {

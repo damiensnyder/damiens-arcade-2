@@ -92,6 +92,7 @@
 {#if !atLine && steps.at(-1)?.k !== 'option'}
 	<select
 		class="add"
+		class:inside={path.length}
 		aria-label="Add a step"
 		value=""
 		onchange={(e) => {
@@ -184,7 +185,7 @@
 		font-weight: 600;
 	}
 
-	.branch .add {
+	.add.inside {
 		margin-left: 0;
 	}
 

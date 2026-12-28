@@ -104,8 +104,11 @@ export class Stadium implements Scene {
 		return Math.max(-46, this.line - 6.5);
 	}
 
-	show(result: SnapResult): Playback {
-		return (this.playback = new Playback(result, this.men, this.offense, this.line));
+	/** With `cut` everybody is where the snap starts at once. */
+	show(result: SnapResult, cut = false): Playback {
+		this.playback = new Playback(result, this.men, this.offense, this.line, cut);
+		if (cut) for (const m of this.men) m.vx = m.vy = m.down = m.grip = 0;
+		return this.playback;
 	}
 
 	stop(): void {

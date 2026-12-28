@@ -200,7 +200,11 @@ export function callDefense(
 }
 
 /** Plays one snap of a game that nobody is watching. */
-export function playSnap(game: GameState, sides: Pair<Side>, data: CoordinatorData): SnapSummary {
+export function playSnap(
+	game: GameState,
+	sides: Pair<Side>,
+	data: CoordinatorData
+): { result: SnapResult; summary: SnapSummary } {
 	const offense = sides[game.offense];
 	const defense = sides[other(game.offense)];
 	const play = pickWeighted(offense.offense.map((p) => p.weight));
@@ -220,5 +224,6 @@ export function playSnap(game: GameState, sides: Pair<Side>, data: CoordinatorDa
 		},
 		false
 	);
-	return recordSnap(game, result, { play, defense: index, flipped, seed }, called);
+	const summary = recordSnap(game, result, { play, defense: index, flipped, seed }, called);
+	return { result, summary };
 }
