@@ -1,0 +1,307 @@
+// A league's season: who plays whom, the standings, and the playoffs. The league you're in is played snap by snap. The
+// others are settled drive by drive from how good each team is.
+
+import type { Pair } from '../sim/game.js';
+import { LEAGUE_IDS, PLANETS, capOf, type LeagueId, type Tier, LEAGUES } from '../teams/leagues.js';
+import { hash, randomFrom, shuffle } from '../random.js';
+import type { Mutant } from '../parts.js';
+import type { Book } from '../plays/model.js';
+import { teamBook } from '../teams/playbooks.js';
+import { teamRoster } from '../teams/rosters.js';
+import type { Career, Fixture, PastLeague, PastSeason } from './types.js';
+
+export interface Season {
+	league: LeagueId;
+	teams: readonly string[];
+	schedule: Fixture[][];
+	scores: Record<string, Pair<number>>;
+	playoffs: Fixture[][] | null;
+	champion: string | null;
+	runnerUp: string | null;
+}
+
+export interface Standing {
+	team: string;
+	wins: number;
+	losses: number;
+	pointsFor: number;
+	pointsAgainst: number;
+}
+
+/**
+ * What a career's number decides stays the same all season, so it is worked out once and kept with the season. `form` is
+ * the part of a career that is replaced when a new season starts, and only then.
+ */
+const seasons = new WeakMap<object, Map<string, unknown>>();
+
+function once<T>(career: Career, key: string, make: () => T): T {
+	let kept = seasons.get(career.form);
+	if (!kept) seasons.set(career.form, (kept = new Map()));
+	if (!kept.has(key)) kept.set(key, make());
+	return kept.get(key) as T;
+}
+
+// ---------- teams
+
+export function leagueOf(career: Career, team: string): LeagueId | null {
+	return LEAGUE_IDS.find((id) => career.members[id].includes(team)) ?? null;
+}
+
+/** Teams from other planets play like the top league. */
+export function tierOf(career: Career, team: string): Tier {
+	const id = leagueOf(career, team);
+	return id ? LEAGUES[id].tier : 2;
+}
+
+export const careerTier = (career: Career): Tier => LEAGUES[career.league].tier;
+export const careerCap = (career: Career) => capOf(careerTier(career), career.size);
+
+export function squadOf(career: Career, team: string): Mutant[] {
+	if (team === career.city) return career.mutants;
+	return once(career, 'squad ' + team, () => {
+		const { seed, year, size } = career;
+		const tier = tierOf(career, team);
+		const cap = capOf(tier, size);
+		if (PLANETS.includes(team))
+			return teamRoster({ team, key: team + seed, size, tier, limit: cap * 1.12 });
+		const limit = cap * (0.86 + 0.135 * career.form[team]);
+		return teamRoster({ team, key: `${team}${seed}y${year}`, size, tier, limit });
+	});
+}
+
+/** The playbook a team has of its own. The player's team keeps the one it started with. */
+export function ownBook(career: Career, team: string): Book {
+	return once(career, 'book ' + team, () => {
+		const { seed, size } = career;
+		const brains =
+			team === career.city ? career.startingBrains : squadOf(career, team).map((m) => m.brains);
+		return teamBook({ team, seed, size, tier: tierOf(career, team), brains });
+	});
+}
+
+// ---------- schedules
+
+/** Everyone plays everyone once. With an odd number of teams, one has the week off. */
+export function roundRobin(teams: readonly string[]): Fixture[][] {
+	const t: (string | null)[] = [...teams];
+	if (t.length % 2) t.push(null);
+	const n = t.length;
+	const weeks: Fixture[][] = [];
+	for (let week = 0; week < n - 1; week++) {
+		const games: Fixture[] = [];
+		for (let i = 0; i < n / 2; i++) {
+			const a = t[i];
+			const b = t[n - 1 - i];
+			if (a && b) games.push((week + i) % 2 ? { home: a, away: b } : { home: b, away: a });
+		}
+		weeks.push(games);
+		t.splice(1, 0, t.pop()!);
+	}
+	return weeks;
+}
+
+function orderOf(career: Career, id: LeagueId): string[] {
+	const { seed, year, members } = career;
+	return shuffle(members[id], randomFrom(hash(`${id}${seed}o${year}`)));
+}
+
+/** A season never opens with the player's week off. */
+export function orderForPlayer(career: Career): string[] {
+	const t = orderOf(career, career.league);
+	if (t.length % 2 && t[0] === career.city) [t[0], t[1]] = [t[1], t[0]];
+	return t;
+}
+
+// ---------- standings
+
+const wonBy = ([home, away]: Pair<number>, g: Fixture) => (home > away ? g.home : g.away);
+export { wonBy as winnerOf };
+
+export function standings(season: Season, weeks = Infinity): Standing[] {
+	const rows = new Map(
+		season.teams.map((team): [string, Standing] => [
+			team,
+			{ team, wins: 0, losses: 0, pointsFor: 0, pointsAgainst: 0 }
+		])
+	);
+	const beat = new Set<string>();
+	season.schedule.slice(0, weeks).forEach((games, week) =>
+		games.forEach((g, i) => {
+			const score = season.scores[`${week}-${i}`];
+			if (!score) return;
+			const home = rows.get(g.home)!;
+			const away = rows.get(g.away)!;
+			home.pointsFor += score[0];
+			home.pointsAgainst += score[1];
+			away.pointsFor += score[1];
+			away.pointsAgainst += score[0];
+			const [winner, loser] = score[0] > score[1] ? [home, away] : [away, home];
+			winner.wins++;
+			loser.losses++;
+			beat.add(`${winner.team}>${loser.team}`);
+		})
+	);
+	const met = (a: Standing, b: Standing) => (beat.has(`${a.team}>${b.team}`) ? 1 : 0);
+	return [...rows.values()].sort(
+		(a, b) =>
+			b.wins - b.losses - (a.wins - a.losses) ||
+			b.wins - a.wins ||
+			b.pointsFor - b.pointsAgainst - (a.pointsFor - a.pointsAgainst) ||
+			met(b, a) - met(a, b) ||
+			b.pointsFor - a.pointsFor ||
+			(a.team < b.team ? -1 : 1)
+	);
+}
+
+export const semifinals = (order: readonly string[]): Fixture[] => [
+	{ home: order[0], away: order[3] },
+	{ home: order[1], away: order[2] }
+];
+
+/** The team that finished higher is at home. */
+export function finalOf(winners: readonly string[], order: readonly string[]): Fixture {
+	const [home, away] = [...winners].sort((a, b) => order.indexOf(a) - order.indexOf(b));
+	return { home, away };
+}
+
+export interface ScheduleRow {
+	key: string;
+	label: string;
+	/** Null in a week off. */
+	game: Fixture | null;
+	score: Pair<number> | null;
+}
+
+/** One team's season, game by game. */
+export function scheduleOf(season: Season, team: string): ScheduleRow[] {
+	const rows: ScheduleRow[] = [];
+	const add = (games: Fixture[], prefix: string, label: string, off: boolean) => {
+		const i = games.findIndex((g) => g.home === team || g.away === team);
+		if (i < 0 && !off) return;
+		const key = `${prefix}-${i}`;
+		rows.push({ key, label, game: games[i] ?? null, score: season.scores[key] ?? null });
+	};
+	season.schedule.forEach((games, week) => add(games, `${week}`, `Week ${week + 1}`, true));
+	season.playoffs?.forEach((games, round) =>
+		add(games, `p${round}`, round ? 'Final' : 'Semifinal', false)
+	);
+	return rows;
+}
+
+const CUP_ROUNDS = ['Cup, first round', 'Cup, second round', 'Cup final'];
+
+/** The games for the Solar System Cup, up to the one that's next. */
+export function cupSchedule({ cup, city, games }: Career): ScheduleRow[] {
+	if (!cup) return [];
+	return cup.opponents.slice(0, cup.round + 1).map((away, round) => ({
+		key: 'c' + round,
+		label: CUP_ROUNDS[round],
+		game: { home: city, away },
+		score: games['c' + round]?.score ?? null
+	}));
+}
+
+// ---------- the leagues you aren't in
+
+/** How likely a touchdown is somebody's first, second, ... of the game when it's scored. */
+const SCORERS = [0.08, 0.4, 0.68, 0.84, 0.96, 1];
+
+function settle(career: Career, id: LeagueId): Season {
+	const { seed, year, form } = career;
+	const random = randomFrom(hash(`${id}${seed}q${year}`));
+	const play = (g: Fixture): Pair<number> => {
+		const score: Pair<number> = [0, 0];
+		const touchdowns: Pair<number[]> = [[], []];
+		for (let drive = 0; drive < 9 || score[0] === score[1]; drive++)
+			for (const i of [1, 0] as const) {
+				const better = form[i ? g.away : g.home] - form[i ? g.home : g.away];
+				const chance = 0.5 + better * 0.38 + (i ? 0 : 0.02);
+				if (random() < Math.min(0.8, Math.max(0.1, chance))) {
+					const u = random();
+					const who = SCORERS.findIndex((v) => u < v);
+					score[i] += touchdowns[i][who] = (touchdowns[i][who] || 0) + 1;
+				}
+				if (i === 0 && Math.abs(score[0] - score[1]) >= 9) return score;
+			}
+		return score;
+	};
+	const teams = orderOf(career, id);
+	const schedule = roundRobin(teams);
+	const scores: Season['scores'] = {};
+	schedule.forEach((games, week) =>
+		games.forEach((g, i) => {
+			scores[`${week}-${i}`] = play(g);
+		})
+	);
+	const season: Season = {
+		league: id,
+		teams,
+		schedule,
+		scores,
+		playoffs: null,
+		champion: null,
+		runnerUp: null
+	};
+	const order = standings(season).map((s) => s.team);
+	const semis = semifinals(order);
+	const winners = semis.map((g, i) => wonBy((scores[`p0-${i}`] = play(g)), g));
+	const final = finalOf(winners, order);
+	season.playoffs = [semis, [final]];
+	season.champion = wonBy((scores['p1-0'] = play(final)), final);
+	season.runnerUp = season.champion === final.home ? final.away : final.home;
+	return season;
+}
+
+export function seasonOf(career: Career, id: LeagueId = career.league): Season {
+	if (id !== career.league) return once(career, 'season ' + id, () => settle(career, id));
+	const { order, games, playoffs, champion, runnerUp } = career;
+	return {
+		league: id,
+		teams: order,
+		schedule: once(career, 'schedule ' + order.join(), () => roundRobin(order)),
+		scores: Object.fromEntries(Object.entries(games).map(([key, g]) => [key, g.score])),
+		playoffs,
+		champion,
+		runnerUp
+	};
+}
+
+// ---------- past seasons
+
+const PLAYOFF_KEYS = ['p0-0', 'p0-1', 'p1-0'];
+const keysOf = (schedule: Fixture[][]) => [
+	...schedule.flatMap((games, week) => games.map((_, i) => `${week}-${i}`)),
+	...PLAYOFF_KEYS
+];
+
+export function toPast(season: Season): PastLeague {
+	const results = keysOf(season.schedule).map((key) => (season.scores[key] ?? []).join('-'));
+	return {
+		teams: [...season.teams],
+		results: results.join(','),
+		champion: season.champion!,
+		runnerUp: season.runnerUp!
+	};
+}
+
+export function fromPast(past: PastSeason, id: LeagueId): Season {
+	const { teams, results, champion, runnerUp } = past.leagues[id];
+	const schedule = roundRobin(teams);
+	const keys = keysOf(schedule);
+	const scores: Season['scores'] = {};
+	results.split(',').forEach((score, i) => {
+		if (score) scores[keys[i]] = score.split('-').map(Number) as Pair<number>;
+	});
+	const season: Season = {
+		league: id,
+		teams,
+		schedule,
+		scores,
+		playoffs: null,
+		champion,
+		runnerUp
+	};
+	const order = standings(season).map((s) => s.team);
+	season.playoffs = [semifinals(order), [finalOf([champion, runnerUp], order)]];
+	return season;
+}

@@ -1,0 +1,224 @@
+// The rules around the snaps: downs, drives, points and when it's over. Nothing in here knows whether anyone is watching,
+// so the game on the screen, the ones nobody watches and a game between two players all go through `recordSnap`.
+//
+//   Each team gets nine drives of four downs, starting 30 yards out. The visitors have the ball first.
+//   A man's first touchdown is worth 1, his second 2, and so on. A safety is worth 1 to the defense.
+//   It ends early once a team is nine ahead after an even number of drives, and goes on while it's tied after nine.
+
+import type { Levels, TeamSize } from '../parts.js';
+import { addStat, addToBox, blankBox, whoCarried, type Box } from './box.js';
+import { FIELD_LENGTH } from './constants.js';
+import { draw, weigh, type CoordinatorData, type Met, type Odds } from './coordinator.js';
+import { flipDefense, type Play } from './play.js';
+import type { SnapResult } from './result.js';
+import { Rng } from './rng.js';
+import { runSnap } from './snap.js';
+
+export const HOME = 0;
+export const AWAY = 1;
+export type Team = typeof HOME | typeof AWAY;
+/** The home team's first. */
+export type Pair<T> = [home: T, away: T];
+
+export const START = 30;
+export const DRIVES = 9;
+export const DOWNS = 4;
+export const MERCY = 9;
+/** A game still tied after this many drives each is settled by a coin. */
+const LONGEST = 40;
+/** How far back a defense remembers. */
+const MEMORY = 60;
+
+export interface TapedSnap {
+	offense: Team;
+	/** Numbers of the two plays, from wherever the game got them. */
+	play: number;
+	defense: number;
+	flipped: boolean;
+	yardsToGo: number;
+	down: number;
+	seed: number;
+}
+
+export interface GameState {
+	size: TeamSize;
+	score: Pair<number>;
+	touchdowns: Pair<number[]>;
+	box: Pair<Box>;
+	/** What each drive came to, in points. -1 is a safety. */
+	drives: Pair<number[]>;
+	/** What each team's defense has been through. */
+	met: Pair<Met[]>;
+	offense: Team;
+	/** Of both teams, from 1. */
+	drive: number;
+	down: number;
+	yardsToGo: number;
+	over: boolean;
+	tape: TapedSnap[];
+}
+
+export function newGame(size: TeamSize): GameState {
+	const pair = <T>(make: () => T): Pair<T> => [make(), make()];
+	return {
+		size,
+		score: [0, 0],
+		touchdowns: pair(() => Array<number>(size).fill(0)),
+		box: pair(() => blankBox(size)),
+		drives: pair(() => []),
+		met: pair(() => []),
+		offense: AWAY,
+		drive: 1,
+		down: 1,
+		yardsToGo: START,
+		over: false,
+		tape: []
+	};
+}
+
+export const other = (team: Team): Team => (team === HOME ? AWAY : HOME);
+export const hundredths = (v: number) => Math.round(v * 100) / 100;
+const onField = (yards: number) => hundredths(Math.min(FIELD_LENGTH - 1, Math.max(1, yards)));
+
+/** How far the ball moved. */
+export const gainOf = (result: SnapResult) => (result.outcome === 'incomplete' ? 0 : result.yards);
+
+export interface SnapSummary {
+	/** Who had the ball last, by number from 0. */
+	last: number | null;
+	pass: boolean;
+	/** For the offense. -1 is a safety. */
+	points: number;
+	driveOver: boolean;
+}
+
+/** Counts a snap. The game moves on to the next down, the next drive or the end. */
+export function recordSnap(
+	game: GameState,
+	result: SnapResult,
+	taped: Pick<TapedSnap, 'play' | 'defense' | 'flipped' | 'seed'>,
+	called: Pick<Met, 'formation' | 'defense' | 'flipped'> | null
+): SnapSummary {
+	const { offense, yardsToGo, down } = game;
+	const defense = other(offense);
+	const { outcome } = result;
+	const gain = gainOf(result);
+	const { last, pass } = whoCarried(result);
+	addToBox(result, game.box[offense], game.box[defense]);
+	game.tape.push({ ...taped, offense, yardsToGo, down });
+	if (called) {
+		const met = game.met[defense];
+		met.push({ ...called, yards: gain, outcome, yardsToGo });
+		if (met.length > MEMORY) met.shift();
+	}
+
+	let points = 0;
+	let next = onField(FIELD_LENGTH - (yardsToGo - gain));
+	if (outcome === 'td' && last !== null) {
+		points = ++game.touchdowns[offense][last];
+		game.score[offense] += points;
+		addStat(game.box[offense][last], 'points', points);
+		next = START;
+	} else if (outcome === 'safety') {
+		points = -1;
+		game.score[defense]++;
+		next = START;
+	} else if (outcome === 'interception' && result.yards >= yardsToGo) next = START;
+
+	const driveOver =
+		points !== 0 || outcome === 'interception' || outcome === 'fumble' || down === DOWNS;
+	if (!driveOver) {
+		game.down++;
+		game.yardsToGo = onField(yardsToGo - gain);
+		return { last, pass, points, driveOver };
+	}
+	game.drives[offense].push(points);
+	const lead = Math.abs(game.score[HOME] - game.score[AWAY]);
+	if (offense === HOME) {
+		if (!lead && game.drive >= LONGEST * 2) game.score[Math.random() < 0.5 ? HOME : AWAY]++;
+		if (lead >= MERCY || (game.drive >= DRIVES * 2 && lead) || game.drive >= LONGEST * 2)
+			game.over = true;
+	}
+	if (!game.over) {
+		game.offense = defense;
+		game.drive++;
+		game.down = 1;
+		game.yardsToGo = next;
+	}
+	return { last, pass, points, driveOver };
+}
+
+// ---------- games nobody watches
+
+export interface WeightedPlay {
+	play: Play;
+	weight: number;
+}
+/** A team as the simulator sees it. */
+export interface Side {
+	men: readonly Levels[];
+	offense: WeightedPlay[];
+	defense: Play[];
+}
+
+export const newSeed = () => Math.floor(Math.random() * 1e9);
+
+/** One of a list, likelier the more it weighs. */
+export function pickWeighted(weights: readonly number[], random = Math.random): number {
+	let left = random() * weights.reduce((sum, w) => sum + w, 0);
+	const i = weights.findIndex((w) => (left -= w) < 0);
+	return Math.max(0, i);
+}
+
+/** What the coordinator of the team without the ball calls, seeing only how the offense lines up. */
+export function callDefense(
+	game: Pick<GameState, 'size' | 'met' | 'offense' | 'yardsToGo'>,
+	sides: Pair<Pick<Side, 'men' | 'defense'>>,
+	offensePlay: Play,
+	data: CoordinatorData
+): { index: number; flipped: boolean; called: Pick<Met, 'formation' | 'defense' | 'flipped'> } {
+	const team = other(game.offense);
+	const { defense } = sides[team];
+	const odds: Odds = weigh(
+		{
+			size: game.size,
+			offensePlay,
+			defenses: defense,
+			offense: sides[game.offense].men,
+			defense: sides[team].men,
+			yardsToGo: game.yardsToGo,
+			met: game.met[team]
+		},
+		data
+	);
+	const { index, flipped } = draw(odds, { random: Math.random });
+	return {
+		index,
+		flipped,
+		called: { formation: odds.formation, defense: odds.keys[index], flipped }
+	};
+}
+
+/** Plays one snap of a game that nobody is watching. */
+export function playSnap(game: GameState, sides: Pair<Side>, data: CoordinatorData): SnapSummary {
+	const offense = sides[game.offense];
+	const defense = sides[other(game.offense)];
+	const play = pickWeighted(offense.offense.map((p) => p.weight));
+	const offensePlay = offense.offense[play].play;
+	const { index, flipped, called } = callDefense(game, sides, offensePlay, data);
+	const seed = newSeed();
+	const defensePlay = defense.defense[index];
+	const result = runSnap(
+		{
+			size: game.size,
+			offense: offense.men,
+			defense: defense.men,
+			offensePlay,
+			defensePlay: flipped ? flipDefense(defensePlay) : defensePlay,
+			yardsToGo: game.yardsToGo,
+			rng: new Rng(seed)
+		},
+		false
+	);
+	return recordSnap(game, result, { play, defense: index, flipped, seed }, called);
+}

@@ -343,14 +343,14 @@ export function runSnap(setup: SnapSetup, record = true): SnapResult {
 	const frames: (number | null)[][] = [];
 	const holders: (number | null)[] = [];
 	const shoot = () => {
-		frames.push(frame(s));
+		if (record) frames.push(frame(s));
 		holders.push(s.holder?.index ?? null);
 	};
 	do {
 		s.history.push(takePicture(s));
-		if (record && s.tick % C.RECORD_EVERY === 0) shoot();
+		if (s.tick % C.RECORD_EVERY === 0) shoot();
 	} while (!step(s));
-	if (record) shoot();
+	shoot();
 	const { outcome, y } = s.result!;
 	const end =
 		outcome === 'td' ? 0 : outcome === 'safety' ? C.FIELD_LENGTH : Math.min(C.FIELD_LENGTH - 1, -y);
