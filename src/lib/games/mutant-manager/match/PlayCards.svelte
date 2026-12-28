@@ -3,7 +3,8 @@
 	import { canSnap } from '../plays/model.js';
 	import { playsFor } from '../data/index.js';
 	import Icon from '../ui/parts/Icon.svelte';
-	import PlayDiagram from '../ui/parts/PlayDiagram.svelte';
+	import CardGrid from '../ui/parts/CardGrid.svelte';
+	import PlayCard from '../ui/parts/PlayCard.svelte';
 	import type { Match } from './match.svelte.js';
 
 	let { match, canLend }: { match: Match; canLend: boolean } = $props();
@@ -35,37 +36,36 @@
 		</span>
 	{/if}
 </header>
-<div class="cards" class:waiting class:four={count < 5} class:six={count > 4 && count < 7}>
-	{#if formation}
-		{#each formation.plays as play, i (i)}
-			{@const able = match.canRun(play)}
-			<button
-				class:picked={waiting && match.play === i}
-				disabled={!able}
-				tabindex={waiting ? -1 : 0}
-				onclick={() => match.pickPlay(i)}
-				onpointerenter={() => (match.hover = i)}
-				onpointerleave={() => (match.hover = null)}
-				onfocus={() => (match.hover = i)}
-				onblur={() => (match.hover = null)}
-			>
-				<div class="picture">
-					<PlayDiagram {side} play={play.m} {offense} />
-					{#if !able}<em>{side === 'O' && !canSnap(play.m) ? 'No snap' : 'Too hard'}</em>{/if}
-				</div>
-				<span>{play.name}</span>
-			</button>
-		{/each}
-	{:else}
-		{#each formations as f, i (i)}
-			<button tabindex={waiting ? -1 : 0} onclick={() => match.pickFormation(i)}>
-				<div class="picture">
-					<PlayDiagram {side} play={f.plays[0].m} {offense} bare={side === 'O'} />
-				</div>
-				<span>{f.name}</span>
-			</button>
-		{/each}
-	{/if}
+<div class="cards" class:waiting class:large={count < 5}>
+	<CardGrid {count} gap={10}>
+		{#if formation}
+			{#each formation.plays as play, i (i)}
+				{@const able = match.canRun(play)}
+				<PlayCard
+					name={play.name}
+					picture={{ side, play: play.m, offense }}
+					tag={!able && (side === 'O' && !canSnap(play.m) ? 'No snap' : 'Too hard')}
+					picked={waiting && match.play === i}
+					disabled={!able}
+					tabindex={waiting ? -1 : 0}
+					onclick={() => match.pickPlay(i)}
+					onpointerenter={() => (match.hover = i)}
+					onpointerleave={() => (match.hover = null)}
+					onfocus={() => (match.hover = i)}
+					onblur={() => (match.hover = null)}
+				/>
+			{/each}
+		{:else}
+			{#each formations as f, i (i)}
+				<PlayCard
+					name={f.name}
+					picture={{ side, play: f.plays[0].m, offense, bare: side === 'O' }}
+					tabindex={waiting ? -1 : 0}
+					onclick={() => match.pickFormation(i)}
+				/>
+			{/each}
+		{/if}
+	</CardGrid>
 </div>
 
 <style>
@@ -116,99 +116,24 @@
 	}
 
 	.cards {
-		display: grid;
-		flex: 1;
-		grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr));
-		gap: 10px;
-		min-height: 0;
-	}
-
-	.cards.six {
-		grid-template-rows: repeat(2, minmax(0, 1fr));
-	}
-
-	.cards.four {
-		grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr));
-	}
-
-	.cards button {
 		display: flex;
-		flex-direction: column;
-		min-width: 0;
-		overflow: hidden;
-		border-radius: 9px;
-		background: #56893c;
-	}
-
-	.picture {
-		position: relative;
 		flex: 1;
 		min-height: 0;
-		padding: 2px 6px 0;
+		--corner: 9px;
+		--name-height: 28px;
+		--name-size: 18px;
 	}
 
-	.cards span {
-		flex: none;
-		height: 28px;
-		padding: 0 10px;
-		overflow: hidden;
-		background: var(--paper);
-		color: var(--slate);
-		font-size: 18px;
-		line-height: 28px;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+	.cards.large {
+		--name-height: 34px;
+		--name-size: 22px;
 	}
 
-	.four span {
-		height: 34px;
-		font-size: 22px;
-		line-height: 34px;
-	}
-
-	.cards button:hover {
-		background: #649b47;
-	}
-
-	.cards button:hover span {
-		background: #fff;
-	}
-
-	.cards button:disabled {
+	.waiting {
 		pointer-events: none;
 	}
 
-	button:disabled .picture :global(svg) {
-		opacity: 0.35;
-	}
-
-	em {
-		position: absolute;
-		top: 6px;
-		right: 6px;
-		padding: 3px 8px;
-		border-radius: 6px;
-		background: #ff9d8c;
-		color: var(--slate);
-		font-family: var(--font);
-		font-size: 14px;
-		font-weight: 700;
-		line-height: 1.2;
-	}
-
-	.waiting button {
-		pointer-events: none;
-	}
-
-	.waiting button:not(.picked) {
+	.waiting :global(button:not(.picked)) {
 		opacity: 0.4;
-	}
-
-	.cards button.picked {
-		outline: 4px solid var(--yellow);
-	}
-
-	.picked span {
-		background: var(--yellow);
 	}
 </style>

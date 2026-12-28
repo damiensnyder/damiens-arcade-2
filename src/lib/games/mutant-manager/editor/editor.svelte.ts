@@ -65,8 +65,8 @@ export interface EditorHost {
 	/** Before the first change of several that belong together. */
 	remember?: () => void;
 	forget?: () => void;
-	/** `moved` is a man who lines up somewhere else, and by how much. */
-	save: (play: PlayModel, moved?: { id: PlayerId; by: Spot }) => void;
+	/** `moved` is a man who lines up somewhere else now. */
+	save: (play: PlayModel, moved?: { id: PlayerId; to: Spot }) => void;
 	/** The other team's man was picked. */
 	switchTo?: (id: PlayerId) => void;
 }
@@ -597,11 +597,15 @@ export class Editor {
 			this.host.remember?.();
 		}
 		const now = this.placeOf(id);
-		const by: Spot = [to[0] - now[0], to[1] - now[1]];
-		if (!by[0] && !by[1]) return;
+		if (to[0] === now[0] && to[1] === now[1]) return;
 		const play = structuredClone(this.play);
-		moveMan(play, id, by, this.side, now);
-		this.host.save(play, { id, by });
+		moveMan(play, id, to, this.side, now);
+		this.host.save(play, { id, to });
+	}
+
+	/** Who is being dragged. */
+	get held(): PlayerId | null {
+		return this.drag?.kind === 'man' && this.drag.moved ? this.man : null;
 	}
 
 	release = (): void => {
@@ -625,14 +629,20 @@ export class Editor {
 	}
 }
 
-/** Moves where a man lines up, and what he does along with him. */
-export function moveMan(play: PlayModel, id: PlayerId, by: Spot, side: Side, at?: Spot): void {
+/** Lines a man up somewhere else, and moves what he does along with him. `from` is where he was. */
+export function moveMan(
+	play: PlayModel,
+	id: PlayerId,
+	to: Spot,
+	side: Side,
+	from = play.players[id].align
+): void {
 	const me = play.players[id];
-	const from = at ?? me.align;
-	if (me.over) me.ox = round1((me.ox ?? 0) + by[0]);
-	me.align = [from[0] + by[0], from[1] + by[1]];
+	const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+	if (me.over) me.ox = round1((me.ox ?? 0) + dx);
+	me.align = [...to];
 	if (side === 'D') return;
-	shiftSteps(me.steps, ...by, sizeOf(play));
+	shiftSteps(me.steps, dx, dy, sizeOf(play));
 	play.ball = takerOf(play) ?? play.ball;
 }
 

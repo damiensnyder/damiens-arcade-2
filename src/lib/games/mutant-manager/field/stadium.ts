@@ -29,6 +29,10 @@ export class Stadium implements Scene {
 	farthest = 0;
 	/** The offense stands around until it knows what to run. */
 	huddled = false;
+	/** Everybody is where he belongs right away, as when a play is being drawn. */
+	quick = false;
+	/** Who follows the pointer. */
+	held: FieldMan | null = null;
 	inkKey = '';
 	onink: (pen: Pen) => void = () => {};
 	/** Called with every picture, before anyone moves. Hands back how much faster than life to show a snap. */
@@ -141,10 +145,20 @@ export class Stadium implements Scene {
 		};
 		const move = () => {
 			if (playback) return playback.tick(seconds * rate);
-			this.farthest = walk(this.men, seconds);
+			this.farthest = this.quick ? this.glide(seconds) : walk(this.men, seconds);
 			for (const m of this.men) m.down = Math.max(0, m.down - seconds * 3);
 		};
-		animate(this.men, seconds, move, rest, true);
+		animate(this.men, seconds, move, rest, !this.quick || !!playback);
+	}
+
+	private glide(seconds: number): number {
+		const much = Math.min(1, seconds * 7);
+		for (const m of this.men) {
+			const k = m === this.held ? 1 : much;
+			m.x += (m.toX - m.x) * k;
+			m.y += (m.toY - m.y) * k;
+		}
+		return 0;
 	}
 
 	/** The width of the field from the middle. */

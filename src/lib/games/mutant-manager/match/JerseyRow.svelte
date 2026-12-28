@@ -1,8 +1,9 @@
 <!-- A team's jerseys, with what each mutant has scored. Pointing at one tells who wears it. -->
 <script lang="ts">
-	import { PARTS, PART_NAMES, type Mutant } from '../parts.js';
+	import type { Mutant } from '../parts.js';
 	import type { Kit } from '../ui/colors.js';
 	import Ball from '../ui/parts/Ball.svelte';
+	import WhoCard from '../ui/parts/WhoCard.svelte';
 
 	interface Props {
 		mutants: readonly Mutant[];
@@ -39,7 +40,7 @@
 <div class="row" style="--count:{mutants.length}">
 	{#each mutants as mutant, i (i)}
 		{@const scored = touchdowns?.[i] ?? 0}
-		<div class="mutant-spot" class:first={i < 3} class:last={i > mutants.length - 4}>
+		<div class="mutant-spot">
 			{#if onpick}
 				<button
 					class="man"
@@ -68,14 +69,7 @@
 					</div>
 				</div>
 			{/if}
-			<div class="who">
-				<h4>{mutant.name}</h4>
-				<div>
-					{#each PARTS as part (part)}
-						<span>{PART_NAMES[part]}<b>{mutant[part]}</b></span>
-					{/each}
-				</div>
-			</div>
+			<WhoCard {mutant} {i} count={mutants.length} />
 		</div>
 	{/each}
 </div>
@@ -85,6 +79,8 @@
 		display: grid;
 		flex: none;
 		grid-template-columns: repeat(var(--count), minmax(0, 1fr));
+		--gap: 6px;
+		--corner: 10px;
 	}
 
 	.mutant-spot {
@@ -157,64 +153,8 @@
 		}
 	}
 
-	.who {
-		display: none;
-		position: absolute;
-		top: calc(100% + 6px);
-		left: 50%;
-		z-index: 9;
-		width: 372px;
-		padding: 14px 20px 16px;
-		border-radius: 10px;
-		background: var(--paper);
-		color: var(--slate);
-		pointer-events: none;
-		transform: translateX(-50%);
-	}
-
-	.first .who {
-		left: 0;
-		transform: none;
-	}
-
-	.last .who {
-		right: 0;
-		left: auto;
-		transform: none;
-	}
-
-	.mutant-spot:hover .who,
-	.mutant-spot:has(:focus-visible) .who {
+	.mutant-spot:hover > :global(.who),
+	.mutant-spot:has(:focus-visible) > :global(.who) {
 		display: block;
-	}
-
-	.who h4 {
-		margin-bottom: 10px;
-		font-family: var(--font);
-		font-size: 23px;
-		font-weight: 700;
-		line-height: 1.2;
-	}
-
-	.who > div {
-		display: grid;
-		grid-template-columns: repeat(3, 1fr);
-		gap: 8px 30px;
-	}
-
-	.who span {
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		font-family: var(--font);
-		font-size: 19px;
-		font-weight: 500;
-		line-height: 1.2;
-	}
-
-	.who b {
-		font-size: 25px;
-		font-weight: 900;
-		line-height: 1;
 	}
 </style>

@@ -19,7 +19,7 @@ import { Match } from './match/match.svelte.js';
 import { cardOf, type MatchTeam, type TeamCard } from './match/team.js';
 import { loadPlays } from './data/index.js';
 import { importCareer } from './files/career.js';
-import type { Part } from './parts.js';
+import type { Part, TeamSize } from './parts.js';
 import { AWAY, HOME, type Pair } from './sim/game.js';
 import { shelfFor, type Shelf } from './shelf.svelte.js';
 import * as storage from './storage.js';
@@ -169,6 +169,34 @@ class MutantManager {
 		this.save();
 	}
 
+	/** Every career with this many players a side, the last one opened first. */
+	async careersOf(size: TeamSize): Promise<Career[]> {
+		await this.refresh();
+		const list = await Promise.all(
+			this.entries
+				.filter((e) => e.size === size)
+				.map(({ id }) => (id === this.career?.id ? this.career : storage.loadCareer(id)))
+		);
+		return list.filter((c) => !!c);
+	}
+
+	/** Changes a career whether or not it's the open one. */
+	change(career: Career, change: (career: Career) => Career): Career {
+		if (career.id === this.career?.id) {
+			this.update(change);
+			return this.career;
+		}
+		const changed = change(career);
+		storage.saveCareer(changed, entryOf(changed)).then(
+			() => (this.full = false),
+			(e) => {
+				console.error(e);
+				this.full = true;
+			}
+		);
+		return changed;
+	}
+
 	// ---------- a career going on
 
 	rename(name: string) {
@@ -310,8 +338,8 @@ class MutantManager {
 }
 
 export class NoRoomError extends Error {
-	constructor() {
-		super('This browser has no room left for another career. Delete one and try again.');
+	constructor(what = 'career') {
+		super(`This browser has no room left for another ${what}. Delete one and try again.`);
 	}
 }
 

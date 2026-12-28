@@ -67,8 +67,9 @@ export function teamStyle(team: string): string {
 }
 
 /** A color to stand a mutant on: the team's, moved far enough that the jersey shows. Neighbors alternate. */
-export function laneOf(team: string, i = 0): string {
-	const [main] = colorsOf(team);
+export const laneOf = (team: string, i = 0) => laneFrom(colorsOf(team)[0], i);
+
+export function laneFrom(main: string, i = 0): string {
 	const odd = i % 2;
 	const b = brightness(main);
 	if (b > 0.3) return mix(main, '#0d1417', 0.44 + odd * 0.07);

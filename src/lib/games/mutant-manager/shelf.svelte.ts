@@ -55,6 +55,22 @@ export class Shelf {
 		}
 	}
 
+	private saving = false;
+	private unsaved = false;
+	/** Writes it down without waiting. Changes made while that is under way go along with the next write. */
+	saveSoon(): void {
+		this.unsaved = true;
+		if (this.saving) return;
+		this.saving = true;
+		void (async () => {
+			while (this.unsaved) {
+				this.unsaved = false;
+				await this.save().catch(() => {});
+			}
+			this.saving = false;
+		})();
+	}
+
 	/** Changes one playbook. It isn't one of the game's own any more then. */
 	change(id: string, change: Partial<Playbook>): void {
 		this.books = this.books.map((b) =>

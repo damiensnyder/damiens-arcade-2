@@ -24,7 +24,7 @@
 		"@types/three": "^0.182.0",
 		"@types/ws": "^8.5.13",
 		"concurrently": "^9.1.2",
-		"svelte": "^5.43.8",
+		"svelte": "^5.46.4",
 		"svelte-check": "^4.3.4",
 		"tsx": "^4.19.2",
 		"typescript": "^5.9.3",
