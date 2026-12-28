@@ -88,3 +88,70 @@
 	font-stretch: 112%;
 	letter-spacing: -0.02em;
 }
+
+/* The bar at the top of most screens. */
+.mutant .bar {
+	position: absolute;
+	inset: 0 0 auto;
+	z-index: 6;
+	display: flex;
+	height: 64px;
+	background: var(--black);
+}
+
+.mutant :where(.bar) :where(a, button) {
+	padding: 0 21px;
+	font-size: 20px;
+	font-weight: 700;
+	line-height: 64px;
+	white-space: nowrap;
+	color: var(--muted);
+}
+
+.mutant :where(.bar) :where(a, button:enabled):hover {
+	background: var(--panel);
+	color: #fff;
+}
+
+/* What there is to choose, along the bottom. */
+.mutant .choice {
+	position: absolute;
+	inset: auto 0 0;
+	display: flex;
+	height: 120px;
+}
+
+.mutant :where(.choice) > * {
+	flex: 1;
+	background: var(--panel);
+	font-size: 36px;
+	font-weight: 900;
+	line-height: 120px;
+	text-align: center;
+}
+
+.mutant :where(.choice) > :hover {
+	background: var(--panel-light);
+}
+
+.mutant :where(.choice) > .yes {
+	background: var(--yellow);
+	color: var(--ink);
+}
+
+.mutant :where(.choice) > .yes:hover {
+	background: var(--yellow-light);
+}
+
+/* A long list that scrolls under what's fixed above it. */
+.mutant .scrolls {
+	overflow-y: auto;
+	scrollbar-width: thin;
+	scrollbar-color: #51636f transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.mutant * {
+		transition: none !important;
+	}
+}

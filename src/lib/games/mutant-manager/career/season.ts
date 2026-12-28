@@ -201,6 +201,28 @@ export function cupSchedule({ cup, city, games }: Career): ScheduleRow[] {
 	}));
 }
 
+/** How many weeks count for the standings. */
+export function weeksDone({ phase, week }: Career): number {
+	return phase === 'season' ? week : phase === 'new' ? 0 : Infinity;
+}
+
+/** What a team has played and has coming up this season, in its own league. */
+export function gamesOf(career: Career, team: string): ScheduleRow[] {
+	const season = seasonOf(career, leagueOf(career, team) ?? career.league);
+	const running = career.phase === 'season' || career.phase === 'new';
+	const rows = scheduleOf(running ? { ...season, playoffs: null } : season, team);
+	return team === career.city ? [...rows, ...cupSchedule(career)] : rows;
+}
+
+/** Where a team stands at the moment. */
+export function placeOf(career: Career, team: string): (Standing & { place: number }) | null {
+	const id = leagueOf(career, team);
+	if (!id) return null;
+	const table = standings(seasonOf(career, id), weeksDone(career));
+	const i = table.findIndex((s) => s.team === team);
+	return { ...table[i], place: i + 1 };
+}
+
 // ---------- the leagues you aren't in
 
 /** How likely a touchdown is somebody's first, second, ... of the game when it's scored. */

@@ -40,6 +40,9 @@ class MutantManager {
 	/** The player's own game, while it's played without them. */
 	simulating = $state<string | null>(null);
 
+	/** The simulator couldn't be loaded. */
+	broken = $state(false);
+
 	private stopGame: (() => void) | null = null;
 	private busy = false;
 
@@ -91,6 +94,12 @@ class MutantManager {
 		const career = createCareer({ ...options, isNew: !this.entries.length });
 		await storage.saveCareer(career, entryOf(career));
 		return career;
+	}
+
+	/** Where to go on with a career. */
+	pathFor({ id, isNew, phase }: Career): string {
+		const base = `/mutant-manager/career/${id}`;
+		return base + (isNew ? '/intro' : phase === 'over' ? '/end' : phase === 'new' ? '/next' : '');
 	}
 
 	async delete(id: string): Promise<void> {
@@ -172,6 +181,10 @@ class MutantManager {
 		this.update((c) => swapPart(c, man, part, level));
 	}
 
+	skipIntro() {
+		this.update((c) => ({ ...c, isNew: false }));
+	}
+
 	newSeason(accepts: boolean) {
 		this.update((c) => newSeason(c, accepts));
 	}
@@ -243,6 +256,7 @@ class MutantManager {
 			}
 		} catch (e) {
 			console.error(e);
+			this.broken = true;
 		} finally {
 			if (this.career?.id === id) {
 				this.busy = false;

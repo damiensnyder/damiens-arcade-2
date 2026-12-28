@@ -60,6 +60,12 @@ export function colorsOf(team: string): Colors {
 	return (TEAMS[team]?.colors as unknown as Colors) ?? PLANET_COLORS[team] ?? PRACTICE;
 }
 
+/** The team's colors for a component's style. */
+export function teamStyle(team: string): string {
+	const [main, second] = colorsOf(team);
+	return `--main:${main};--on-main:${inkOn(main)};--second:${second};--on-second:${inkOn(second)}`;
+}
+
 /** A color to stand a mutant on: the team's, moved far enough that the jersey shows. Neighbors alternate. */
 export function laneOf(team: string, i = 0): string {
 	const [main] = colorsOf(team);

@@ -1,6 +1,6 @@
 // How a career goes on: a new one, the end of each week, the end of the season, and who moves up and down before the next.
 
-import { cents, payroll, swapCost, tenths, type Part, type TeamSize } from '../parts.js';
+import { PRICES, cents, payroll, swapCost, tenths, type Part, type TeamSize } from '../parts.js';
 import { hash, randomFrom, shuffle, type Random } from '../random.js';
 import {
 	HOME_LEAGUE,
@@ -168,6 +168,15 @@ export const weeklyShare = (career: Career) => cents(careerCap(career) / weeksOf
 export const weeklyCost = (career: Career) => cents(payOf(career) / weeksOf(career));
 export const overCap = (career: Career) => Math.max(0, cents(payOf(career) - careerCap(career)));
 const WIN_BONUS = 0.04;
+
+/** Why a man can't have a part, or null if he can. Going down a level is always fine. */
+export function swapProblem(career: Career, man: number, part: Part, level: number): string | null {
+	const now = career.mutants[man][part];
+	if (level < now) return null;
+	const pay = cents(payOf(career) + PRICES[level] - PRICES[now]);
+	if (pay > careerCap(career)) return 'Over the service cap';
+	return swapCost(now, level) > career.bank ? 'Not enough money' : null;
+}
 
 /** Swaps one part for another, for money now and more or less to pay each week. */
 export function swapPart(career: Career, man: number, part: Part, level: number): Career {
