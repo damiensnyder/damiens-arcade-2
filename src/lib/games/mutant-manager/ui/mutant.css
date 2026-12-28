@@ -82,6 +82,39 @@
 	color: inherit;
 }
 
+.mutant :where(select) {
+	height: 34px;
+	padding: 0 28px 0 10px;
+	appearance: none;
+	background: #4a5c69
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='m1.5 1.5 4.5 4.5 4.5-4.5' fill='none' stroke='%23d3dbe0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+		no-repeat right 9px center;
+	font-size: 16px;
+	cursor: pointer;
+}
+
+.mutant :where(select):hover {
+	background-color: #586c7a;
+}
+
+.mutant :where(option, optgroup) {
+	background: #33424d;
+	color: #fff;
+}
+
+.mutant :where(input[type='number']) {
+	appearance: textfield;
+}
+
+.mutant input::-webkit-inner-spin-button {
+	display: none;
+}
+
+.mutant :where(input[type='checkbox'], input[type='range']) {
+	accent-color: var(--yellow);
+	cursor: pointer;
+}
+
 /* The heavy, slightly wide lettering of names and titles. */
 .mutant .wide {
 	font-weight: 900;
