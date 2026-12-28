@@ -144,9 +144,8 @@ export interface Career {
 
 	/** Hasn't been past the introduction. */
 	isNew: boolean;
-	/** The last week off that the player moved on from, and the last playoff round without them. */
+	/** The last week off that the player moved on from. */
 	byeSeen: number | null;
-	roundSeen: number | null;
 }
 
 export const calendarYear = (year: number) => 2100 + year;

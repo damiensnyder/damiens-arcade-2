@@ -112,8 +112,7 @@ function freshSeason() {
 		runnerUp: null,
 		cup: null,
 		summary: null,
-		byeSeen: null,
-		roundSeen: null
+		byeSeen: null
 	};
 }
 

@@ -1,0 +1,90 @@
+/* What every screen of Mutant Manager shares. The screens are laid out on a stage of 1440 by 810 pixels that is scaled
+   to fit the window (Stage.svelte), so sizes here and in the components are in pixels of that stage. */
+
+/* Sriracha by Cadson Demak (SIL Open Font License 1.1), with the slant reduced by 10 degrees. */
+@font-face {
+	font-family: 'Coach Marker';
+	src: url('./assets/coach-marker.woff2') format('woff2');
+	font-display: swap;
+}
+
+.mutant {
+	--yellow: #ffcf33;
+	--yellow-light: #ffdc66;
+	--red: #c8321f;
+	--ink: #12181c;
+	--black: #0b0f12;
+	--panel: #1c242a;
+	--panel-light: #2b363e;
+	--slate: #26323b;
+	--muted: #c3cdd3;
+	--paper: #efece4;
+	--font: 'Archivo Variable', Archivo, sans-serif;
+	--marker: 'Coach Marker', Sriracha, sans-serif;
+
+	font-family: var(--font);
+	font-size: 20px;
+	font-weight: 500;
+	line-height: 1.4;
+	color: #fff;
+	font-variant-numeric: tabular-nums;
+}
+
+/* app.css makes every div a centered column. The screens here are placed by hand, so theirs are plain. */
+.mutant :where(div) {
+	display: block;
+	flex-flow: row nowrap;
+	align-items: normal;
+}
+
+.mutant :where(h1, h2, h3, h4, p) {
+	margin: 0;
+	font: inherit;
+}
+
+.mutant :where(b) {
+	font-weight: 800;
+}
+
+.mutant :where(i, em) {
+	font-style: normal;
+}
+
+.mutant :where(button, a) {
+	display: block;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: inherit;
+	text-decoration: none;
+	cursor: pointer;
+	user-select: none;
+}
+
+.mutant :where(button:disabled) {
+	cursor: default;
+}
+
+.mutant :where(button, a, input, select):focus-visible {
+	outline: 4px solid var(--yellow);
+	outline-offset: -4px;
+	z-index: 4;
+}
+
+.mutant :where(input, select, textarea) {
+	border: 0;
+	border-radius: 0;
+	font: inherit;
+	color: inherit;
+}
+
+/* The heavy, slightly wide lettering of names and titles. */
+.mutant .wide {
+	font-weight: 900;
+	font-stretch: 112%;
+	letter-spacing: -0.02em;
+}

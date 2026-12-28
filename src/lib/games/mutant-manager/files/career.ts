@@ -154,8 +154,7 @@ function careerSchema(size: TeamSize) {
 			})
 			.nullable(),
 		isNew: z.boolean(),
-		byeSeen: whole.nullable(),
-		roundSeen: whole.nullable()
+		byeSeen: whole.nullable()
 	});
 }
 

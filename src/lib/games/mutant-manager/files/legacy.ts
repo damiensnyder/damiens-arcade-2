@@ -109,7 +109,6 @@ const oldCareer = (size: TeamSize) =>
 		bonus: number.default(0),
 		first: z.boolean().default(false),
 		bye: number.nullish(),
-		pend: number.nullish(),
 		book: z.object({ O: formationsSchema('O', size), D: formationsSchema('D', size) }).nullish(),
 		use: z.object({ O: z.string(), D: z.string() }).partial().nullish(),
 		vs: z.object({ k: z.enum(['O', 'D']), q: z.string(), b: z.string(), t: z.number() }).nullish()
@@ -186,8 +185,7 @@ export async function convertOldCareer(file: unknown): Promise<Career> {
 					tier: S.vs.t === 2 ? 2 : S.vs.t === 1 ? 1 : 0
 				},
 		isNew: S.first,
-		byeSeen: S.bye ?? null,
-		roundSeen: S.pend ?? null
+		byeSeen: S.bye ?? null
 	};
 	// how good a team is used to be worked out only once something asked for it
 	for (const t of LEAGUE_IDS.flatMap((k) => members[k]))
