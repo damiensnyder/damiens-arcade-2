@@ -44,7 +44,15 @@ import type { Levels } from '../parts.js';
 import type { Kit } from '../ui/colors.js';
 import { INK_LENGTH } from './ink.js';
 import { Ground, inkYards, type Renderer } from './renderer.js';
-import { clamp, halfWidth, lerp, type FieldLook, type FieldMan, type Scene } from './scene.js';
+import {
+	MAN_SCALE,
+	clamp,
+	halfWidth,
+	lerp,
+	type FieldLook,
+	type FieldMan,
+	type Scene
+} from './scene.js';
 import { TURF } from './turf.js';
 
 const FONT = "'Archivo Variable'";
@@ -317,7 +325,7 @@ export class SolidField implements Renderer {
 			rightLeg: leg(1)
 		};
 		joinMeshes(root);
-		root.scale.setScalar(1.24);
+		root.scale.setScalar(1.24 * MAN_SCALE);
 
 		const number = new Sprite(
 			new SpriteMaterial({
@@ -327,7 +335,7 @@ export class SolidField implements Renderer {
 			})
 		);
 		number.renderOrder = 5;
-		number.scale.setScalar(0.98);
+		number.scale.setScalar(0.98 * MAN_SCALE);
 		this.world.add(root, number);
 		const materials = [jersey, helmet, pants, shoe, mask, skin];
 		return { root, torso, head, ...limbs, number, crouch: 0, materials };
@@ -354,7 +362,7 @@ export class SolidField implements Renderer {
 		root.rotation.set(0, -m.facing, 0);
 		if (down) {
 			root.rotateX(-1.42 * down * (m.index % 3 ? 1 : -1));
-			root.position.y += 0.28 * down;
+			root.position.y += 0.28 * MAN_SCALE * down;
 		}
 		torso.rotation.set(-(0.08 + run * 0.34 + grip * 0.42 + S * 0.45) * up, sin * 0.16 * run, 0);
 		torso.position.y = 0.92 - (S * 0.12 + grip * 0.1);
@@ -462,7 +470,7 @@ export class SolidField implements Renderer {
 			b.root.updateMatrixWorld(true);
 			b.head.getWorldPosition(b.number.position);
 			b.number.position.y += 0.04;
-			b.number.position.addScaledVector(toCamera, 0.64);
+			b.number.position.addScaledVector(toCamera, 0.64 * MAN_SCALE);
 		});
 
 		this.ball.visible = !!ball;

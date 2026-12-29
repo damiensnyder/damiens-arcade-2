@@ -1,6 +1,6 @@
 // What the two ways of drawing the field have in common.
 
-import type { FieldLook, FieldMan, Scene } from './scene.js';
+import { MAN_SCALE, type FieldLook, type FieldMan, type Scene } from './scene.js';
 import { inkWidth, Pen } from './ink.js';
 import { paintTurf } from './turf.js';
 
@@ -80,7 +80,7 @@ export function manAt(r: Renderer, scene: Scene, x: number, y: number): FieldMan
 	let closest = REACH;
 	for (const m of scene.men) {
 		const feet = r.toPicture(m.x, m.y, 0.2);
-		const head = r.toPicture(m.x, m.y, 2.6);
+		const head = r.toPicture(m.x, m.y, 2.6 * MAN_SCALE);
 		const dx = head.x - feet.x;
 		const dy = head.y - feet.y;
 		const along = ((x - feet.x) * dx + (y - feet.y) * dy) / (dx * dx + dy * dy || 1);
