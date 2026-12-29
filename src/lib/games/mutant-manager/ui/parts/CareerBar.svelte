@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { gameNow, opponentNow, overCap } from '../../career/rules.js';
+	import { overCap } from '../../career/finances.js';
+	import { gameNow, opponentNow } from '../../career/rules.js';
 	import { calendarYear, type Career } from '../../career/types.js';
 	import { money } from '../../parts.js';
 	import { game } from '../../state.svelte.js';
@@ -13,6 +14,7 @@
 		['', 'Standings'],
 		['/schedule', 'Schedule'],
 		['/roster', 'Roster'],
+		['/finances', 'Finances'],
 		['/stats', 'Stats'],
 		['/practice', 'Practice'],
 		['/settings', 'Settings']
@@ -68,7 +70,7 @@
 	{/each}
 	{#if game.full}
 		<a href="/mutant-manager/load" class="full">
-			Not saving: this browser is full. Delete a career
+			Browser full: delete a career
 		</a>
 	{/if}
 	{#if next.href}
@@ -82,6 +84,10 @@
 	nav .on {
 		background: #fff;
 		color: var(--ink);
+	}
+
+	nav:has(.full) > * {
+		padding: 0 12px;
 	}
 
 	nav .full {

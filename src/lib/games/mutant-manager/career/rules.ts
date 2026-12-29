@@ -1,6 +1,6 @@
 // How a career goes on: a new one, the end of each week, the end of the season, and who moves up and down before the next.
 
-import { PRICES, cents, payroll, swapCost, tenths, type Part, type TeamSize } from '../parts.js';
+import { dollars, type TeamSize } from '../parts.js';
 import { hash, randomFrom, shuffle, type Random } from '../random.js';
 import {
 	HOME_LEAGUE,
@@ -12,6 +12,15 @@ import {
 	type LeagueId
 } from '../teams/leagues.js';
 import { teamRoster } from '../teams/rosters.js';
+import {
+	JOINING_BONUS,
+	STARTING_FUNDS,
+	TITLE_PRIZE,
+	enter,
+	openAccounts,
+	settleUp,
+	weeksOf
+} from './finances.js';
 import {
 	careerCap,
 	careerTier,
@@ -56,6 +65,7 @@ export function createCareer({ city, league, size, isNew, seed }: NewCareer): Ca
 	const cap = capOf(tier, size);
 	const mutants = teamRoster({ team: city, key: city + seed, size, tier, limit: cap * 0.95 });
 	const now = Date.now();
+	const bank = dollars(cap * STARTING_FUNDS);
 	const career: Career = {
 		id: newId(),
 		name: null,
@@ -65,7 +75,9 @@ export function createCareer({ city, league, size, isNew, seed }: NewCareer): Ca
 		size,
 		league,
 		year: 1,
-		bank: tenths(cap * 0.2),
+		bank,
+		accounts: openAccounts(bank),
+		recent: '',
 		mutants,
 		startingBrains: mutants.map((m) => m.brains),
 		members,
@@ -73,6 +85,7 @@ export function createCareer({ city, league, size, isNew, seed }: NewCareer): Ca
 		form,
 		past: [],
 		cups: 0,
+		evenFrom: 1,
 		news: [],
 		from: null,
 		joiningBonus: 0,
@@ -133,6 +146,15 @@ export function gamesNow(career: Career): KeyedFixture[] {
 	return [];
 }
 
+/** What a week, or a round after the season, is called in the accounts. */
+function roundKey({ phase, week, playoffs, cup }: Career): string {
+	return phase === 'season'
+		? `${week}`
+		: phase === 'cup'
+			? `c${cup!.round}`
+			: `p${playoffs!.length - 1}`;
+}
+
 export function gameNow(career: Career): KeyedFixture | null {
 	return gamesNow(career).find((g) => g.home === career.city || g.away === career.city) ?? null;
 }
@@ -159,52 +181,22 @@ export function allGames(career: Career): KeyedFixture[] {
 	];
 }
 
-// ---------- money
-
-export const weeksOf = (career: Career) => seasonOf(career).schedule.length;
-export const payOf = (career: Career) => payroll(career.mutants);
-/** What the league pays each week, and what the team costs. */
-export const weeklyShare = (career: Career) => cents(careerCap(career) / weeksOf(career));
-export const weeklyCost = (career: Career) => cents(payOf(career) / weeksOf(career));
-export const overCap = (career: Career) => Math.max(0, cents(payOf(career) - careerCap(career)));
-const WIN_BONUS = 0.04;
-
-/** Why a man can't have a part, or null if he can. Going down a level is always fine. */
-export function swapProblem(career: Career, man: number, part: Part, level: number): string | null {
-	const now = career.mutants[man][part];
-	if (level < now) return null;
-	const pay = cents(payOf(career) + PRICES[level] - PRICES[now]);
-	if (pay > careerCap(career)) return 'Over the service cap';
-	return swapCost(now, level) > career.bank ? 'Not enough money' : null;
-}
-
-/** Swaps one part for another, for money now and more or less to pay each week. */
-export function swapPart(career: Career, man: number, part: Part, level: number): Career {
-	const mutants = career.mutants.map((m, i) => (i === man ? { ...m, [part]: level } : m));
-	const cost = swapCost(career.mutants[man][part], level);
-	return { ...career, mutants, bank: cents(career.bank - cost) };
-}
-
 // ---------- once every game of the week is in
 
 export function finishRound(career: Career): Career {
-	const cap = careerCap(career);
 	const mine = gameNow(career);
-	const played = mine && career.games[mine.key];
-	const won = !!played && winnerOf(played.score, mine) === career.city;
+	const won = !!mine && winnerOf(career.games[mine.key].score, mine) === career.city;
+	const games = gamesNow(career);
+	career = settleUp(career, roundKey(career), mine, won);
 
 	if (career.phase === 'season') {
-		const bank = cents(
-			career.bank + weeklyShare(career) - weeklyCost(career) + (won ? cap * WIN_BONUS : 0)
-		);
-		const next = { ...career, bank, week: career.week + 1 };
+		const next = { ...career, week: career.week + 1 };
 		if (next.week < weeksOf(career)) return next;
 		const finish = standings(seasonOf(career)).map((s) => s.team);
 		return { ...next, phase: 'playoffs', finish, playoffs: [semifinals(finish)] };
 	}
 
 	if (career.phase === 'playoffs') {
-		const games = gamesNow(career);
 		const winners = games.map((g) => winnerOf(career.games[g.key].score, g));
 		if (games.length > 1) {
 			const final = finalOf(winners, career.finish!);
@@ -246,9 +238,8 @@ function closeSeason(career: Career): Career {
 	const relegated = feedersOf(league).length;
 
 	const prizes: SeasonSummary['prizes'] = [];
-	if (playoffs) prizes.push({ name: 'Playoffs', amount: tenths(cap * 0.1) });
-	if (isChampion) prizes.push({ name: 'Champions', amount: tenths(cap * 0.25) });
-	if (cup?.won) prizes.push({ name: 'Solar System Cup', amount: tenths((CUP_PRIZE * size) / 9) });
+	if (isChampion) prizes.push({ name: 'Champions', amount: dollars(cap * TITLE_PRIZE) });
+	if (cup?.won) prizes.push({ name: 'Solar System Cup', amount: dollars((CUP_PRIZE * size) / 9) });
 
 	// the champion is asked first, and then the next one, until somebody wants to move up
 	const { above } = LEAGUES[league];
@@ -294,10 +285,10 @@ function closeSeason(career: Career): Career {
 		leaders: teamLeaders(career, season.teams),
 		teamLeaders: Object.fromEntries(season.teams.map((t) => [t, teamLeaders(career, [t])]))
 	};
+	const prize = dollars(prizes.reduce((sum, p) => sum + p.amount, 0));
 	return {
-		...career,
+		...(prize ? enter(career, { key: 'end', prize }) : career),
 		phase: 'over',
-		bank: cents(career.bank + prizes.reduce((sum, p) => sum + p.amount, 0)),
 		summary,
 		past: [...career.past, past]
 	};
@@ -403,8 +394,9 @@ export function newSeason(career: Career, accepts: boolean): Career {
 		matchup: career.matchup && { ...career.matchup, squadBook: null }
 	};
 	const movedUp = careerTier(next) > careerTier(career);
-	next.joiningBonus = movedUp ? tenths(careerCap(next) * 0.6) : 0;
-	next.bank = cents(next.bank + next.joiningBonus);
+	next.joiningBonus = movedUp ? dollars(careerCap(next) * JOINING_BONUS) : 0;
+	next.bank = dollars(next.bank + next.joiningBonus);
+	next.accounts = openAccounts(next.bank, next.joiningBonus);
 	// a team's own playbook is made for its league. Yours comes along as it is
 	if (careerTier(next) !== careerTier(career)) next.book ??= ownBook(career, city);
 	next.order = orderForPlayer(next);

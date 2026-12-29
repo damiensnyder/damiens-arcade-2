@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { overCap } from '$lib/games/mutant-manager/career/rules.js';
+	import { overCap } from '$lib/games/mutant-manager/career/finances.js';
 	import { calendarYear, type NewsItem } from '$lib/games/mutant-manager/career/types.js';
 	import { money } from '$lib/games/mutant-manager/parts.js';
 	import { game } from '$lib/games/mutant-manager/state.svelte.js';

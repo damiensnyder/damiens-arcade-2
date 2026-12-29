@@ -91,6 +91,21 @@ export interface Matchup {
 	tier: Tier;
 }
 
+/**
+ * A line in the accounts of a season, in millions: the week or round (as in the keys of `games`), `start` for how it
+ * began, or `end` for the prizes. What was spent on parts is the rest of the difference from the line before.
+ */
+export interface Account {
+	key: string;
+	/** From the league, just for being in it. */
+	league: number;
+	game: number;
+	service: number;
+	prize: number;
+	/** What was left afterwards. */
+	funds: number;
+}
+
 export interface Career {
 	id: string;
 	/** What the player calls the save. */
@@ -107,6 +122,10 @@ export interface Career {
 	week: number;
 	/** Millions. */
 	bank: number;
+	/** This season's. */
+	accounts: Account[];
+	/** The last ten results, the latest at the end: 1 for a win, 0 for a loss. */
+	recent: string;
 	mutants: Mutant[];
 	/** What the team's own playbook was made for. */
 	startingBrains: number[];
@@ -116,6 +135,8 @@ export interface Career {
 	/** How good each team is at the moment, from 0 to 1. */
 	form: Record<string, number>;
 
+	/** The first year whose schedules have everybody at home as often as away. Before, they were made another way. */
+	evenFrom: number;
 	/** The league's teams in the order the schedule is made from. */
 	order: string[];
 	/** This season's games: "week-number", "p<round>-number" in the playoffs, "c<round>" in the cup. */

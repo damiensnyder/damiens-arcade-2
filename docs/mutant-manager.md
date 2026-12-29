@@ -12,9 +12,13 @@ This was ported from the prototype page, version 1798496466-da4b. It reads what 
 - The game is over early when a team is nine ahead after the home team's drive, and goes on while it's tied after nine drives.
 - That is with the mercy rule on, as it usually is. With it off, a game only ends when the team that's behind has had at least nine drives, no fewer than the other team, and didn't score on its last one. It's a rule of the game (`Rules` in `sim/game.ts`), which a career takes from the settings.
 - Nine body parts have a level from 1 to 9. The higher ones cost much more to service. The cap is $50M in Tier III, $200M in Tier II and $1B in Tier I at 9 a side, and in proportion to the number of players otherwise.
+- A part costs 2.5 times its service, and the one it replaces brings in twice its own. A career starts with 10% of the cap.
+- Every week of the season pays half of the cap divided by the weeks. The year's service is paid in equal parts, one with each game of the season. Every game pays half of the cap divided by the games a team plays, times 1 + Z at home and 1 + Z/2 on the road. Z is the share of its last ten games the team had won before it, from any season, with 0.3 of a win for each one a new team hasn't played yet. A playoff game pays a fifth of the cap times the same, and so does one for the Solar System Cup, which counts as at home.
+- A title pays 50% of the cap, moving up 10% of the new league's, and the Cup $1B at 9 a side.
+- Money is kept in whole dollars and shown to the nearest $0.1M. A part can be bought when the funds look like enough, which can leave them up to $50k short.
 - A play gives every player a script. Each part of it takes some of his Brains. For every 2 he has left, one thing in it can be changed at the line.
 
-`sim/game.ts` has the rules around a snap, and `career/rules.ts` those of a season.
+`sim/game.ts` has the rules around a snap, `career/rules.ts` those of a season, and `career/finances.ts` the money. `career/upgrade.ts` reads careers saved before there were accounts. The schedules of their seasons were made another way, so `evenFrom` says from which year on the present one holds.
 
 ## Where things are
 
