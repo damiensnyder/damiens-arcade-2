@@ -3,7 +3,7 @@
 import type { Levels, TeamSize } from '../parts.js';
 import type { Call } from '../sim/coordinator.js';
 import type { Met } from '../sim/coordinator.js';
-import type { GameState, Pair } from '../sim/game.js';
+import type { GameState, Pair, Rules } from '../sim/game.js';
 import type { RawPlay } from '../sim/play.js';
 import type { Outcome, SnapResult } from '../sim/result.js';
 import type { TeamCard } from '../match/team.js';
@@ -42,6 +42,7 @@ export interface CallAnswer {
 export interface GameQuestion {
 	size: TeamSize;
 	cards: Pair<TeamCard>;
+	rules: Rules;
 	/** To go on with a game from here. */
 	from?: GameAnswer;
 }

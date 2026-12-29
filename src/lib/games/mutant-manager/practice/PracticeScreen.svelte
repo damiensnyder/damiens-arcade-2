@@ -43,7 +43,8 @@
 			else if (result) practice.stop();
 			else if (editor.path) editor.path = null;
 			else editor.pick(null);
-		} else if (view !== 'play') return;
+		} else if (e.key === 'f') practice.flip();
+		else if (view !== 'play') return;
 		else if (e.key === 'Backspace' && !result && editor.path) {
 			e.preventDefault();
 			editor.removePoint(editor.path);

@@ -21,7 +21,7 @@ import { loadPlays } from './data/index.js';
 import { importCareer } from './files/career.js';
 import type { Part, TeamSize } from './parts.js';
 import type { Side } from './plays/model.js';
-import { AWAY, HOME, type Pair } from './sim/game.js';
+import { AWAY, HOME, type Pair, type Rules } from './sim/game.js';
 import { shelfFor, type Shelf } from './shelf.svelte.js';
 import * as storage from './storage.js';
 import type { CareerEntry, FieldView, Settings } from './storage.js';
@@ -62,6 +62,15 @@ class MutantManager {
 	setPlayClock(on: boolean) {
 		this.settings.playClock = on;
 		storage.saveSettings($state.snapshot(this.settings));
+	}
+
+	setMercyRule(on: boolean) {
+		this.settings.mercyRule = on;
+		storage.saveSettings($state.snapshot(this.settings));
+	}
+
+	private get rules(): Rules {
+		return { mercyRule: this.settings.mercyRule };
 	}
 
 	// ---------- saves
@@ -269,6 +278,7 @@ class MutantManager {
 			) as Pair<MatchTeam>,
 			mine: fixture.home === career.city ? HOME : AWAY,
 			playClock: () => this.settings.playClock,
+			rules: () => this.rules,
 			onfinish: ({ record }) => {
 				this.session = null;
 				if (this.career?.id !== career.id) return;
@@ -305,7 +315,11 @@ class MutantManager {
 		const cards = [fixture.home, fixture.away].map((team) =>
 			cardOf(teamFor(career, team, books))
 		) as Pair<TeamCard>;
-		const job = ask('game', { size: career.size, cards }, (p) => (this.live[fixture.key] = p));
+		const job = ask(
+			'game',
+			{ size: career.size, cards, rules: this.rules },
+			(p) => (this.live[fixture.key] = p)
+		);
 		if (track) this.stopGame = job.stop;
 		const { game } = await job.answer;
 		if (this.career?.id !== career.id) return;

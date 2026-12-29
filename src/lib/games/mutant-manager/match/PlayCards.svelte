@@ -1,6 +1,6 @@
 <!-- The menu: formations first, then the plays in one. -->
 <script lang="ts">
-	import { canSnap } from '../plays/model.js';
+	import { canSnap, mirror, type PlayModel } from '../plays/model.js';
 	import { playsFor } from '../data/index.js';
 	import Icon from '../ui/parts/Icon.svelte';
 	import CardGrid from '../ui/parts/CardGrid.svelte';
@@ -8,6 +8,15 @@
 	import type { Match } from './match.svelte.js';
 
 	let { match, canLend }: { match: Match; canLend: boolean } = $props();
+
+	/** Either way round, for each play that has been turned around. */
+	const mirrored = new WeakMap<PlayModel, PlayModel>();
+	function shown(play: PlayModel): PlayModel {
+		if (!match.flipped) return play;
+		let other = mirrored.get(play);
+		if (!other) mirrored.set(play, (other = mirror(play)));
+		return other;
+	}
 
 	const { side, formation, formations, coached, phase, finishing } = $derived(match);
 	const waiting = $derived(phase !== 'pick' || coached || finishing);
@@ -27,9 +36,16 @@
 		<span>Mack is coaching…</span>
 	{:else if coached}
 		<span>Mack is coaching this drive</span>
-		<button class="lend" onclick={() => match.lend(false)}>Take over</button>
-	{:else if phase === 'pick' && canLend}
-		<button class="lend" onclick={() => match.lend(true)}>Let Mack coach this drive</button>
+		<button onclick={() => match.lend(false)}>Take over</button>
+	{:else if phase === 'pick'}
+		<div>
+			{#if match.canFlip}
+				<button aria-pressed={match.flipped} onclick={() => match.flip()}>Flip play</button>
+			{/if}
+			{#if canLend}
+				<button onclick={() => match.lend(true)}>Let Mack coach this drive</button>
+			{/if}
+		</div>
 	{:else if phase === 'theirs'}
 		<span>
 			{match.teams[match.theirs].name} is picking {side === 'O' ? 'a defense' : 'a play'}
@@ -43,7 +59,7 @@
 				{@const able = match.canRun(play)}
 				<PlayCard
 					name={play.name}
-					picture={{ side, play: play.m, offense }}
+					picture={{ side, play: shown(play.m), offense }}
 					tag={!able && (side === 'O' && !canSnap(play.m) ? 'No snap' : 'Too hard')}
 					picked={waiting && match.play === i}
 					disabled={!able}
@@ -59,7 +75,7 @@
 			{#each formations as f, i (i)}
 				<PlayCard
 					name={f.name}
-					picture={{ side, play: f.plays[0].m, offense, bare: side === 'O' }}
+					picture={{ side, play: shown(f.plays[0].m), offense, bare: side === 'O' }}
 					tabindex={waiting ? -1 : 0}
 					onclick={() => match.pickFormation(i)}
 				/>
@@ -95,9 +111,24 @@
 		background: #3a4a56;
 	}
 
-	.lend {
-		height: 36px;
+	h2 {
+		min-width: 0;
+		overflow: hidden;
+		line-height: 1.3;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	header div {
+		display: flex;
+		flex: none;
+		gap: 8px;
 		margin-left: auto;
+	}
+
+	header button:not(.back) {
+		flex: none;
+		height: 36px;
 		padding: 0 14px;
 		border-radius: 7px;
 		background: #3a4a56;
@@ -106,13 +137,14 @@
 		white-space: nowrap;
 	}
 
-	span + .lend {
-		margin-left: 4px;
+	header button:hover {
+		background: #4a5c69;
 	}
 
-	.back:hover,
-	.lend:hover {
-		background: #4a5c69;
+	header [aria-pressed='true'],
+	header [aria-pressed='true']:hover {
+		background: var(--yellow);
+		color: var(--slate);
 	}
 
 	.cards {

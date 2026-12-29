@@ -40,7 +40,7 @@
 	style:background={on ? jersey : mix(jersey, '#12181c', 0.62)}
 	style:color={on ? inkOn(jersey) : 'var(--muted)'}
 >
-	<button aria-pressed={on} aria-label={name} onclick={() => practice.pickSide(side)}></button>
+	<button class="open" aria-pressed={on} aria-label={name} onclick={() => practice.pickSide(side)}></button>
 	<b>{name}</b>
 	<select
 		aria-label="Who picks the {sideName(side)}"
@@ -49,7 +49,14 @@
 	>
 		{#each WAYS[side] as way (way)}<option value={way}>{HOW[way]}</option>{/each}
 	</select>
-	<span>{shown}</span>
+	<div>
+		<span>{shown}</span>
+		{#if side === 'D' && practice.canFlip}
+			<button class="flip" aria-pressed={practice.flipped} onclick={() => practice.flip()}>
+				Flip play
+			</button>
+		{/if}
+	</div>
 </div>
 
 <style>
@@ -62,9 +69,31 @@
 		padding: 11px 12px 0 16px;
 	}
 
-	button {
+	.open {
 		position: absolute;
 		inset: 0;
+	}
+
+	.flip {
+		position: relative;
+		z-index: 3;
+		flex: none;
+		height: 32px;
+		margin-left: auto;
+		padding: 0 10px;
+		background: var(--ink);
+		color: #fff;
+		font-size: 15.5px;
+		font-weight: 700;
+	}
+
+	.flip:hover {
+		background: var(--panel-light);
+	}
+
+	.flip[aria-pressed='true'] {
+		background: var(--yellow);
+		color: var(--ink);
 	}
 
 	b,
@@ -100,8 +129,20 @@
 		background-color: var(--panel-light);
 	}
 
-	span {
+	div div {
+		display: flex;
 		grid-column: 1 / 3;
+		gap: 10px;
+		align-items: center;
+		height: 34px;
+		pointer-events: none;
+	}
+
+	div div button {
+		pointer-events: auto;
+	}
+
+	span {
 		overflow: hidden;
 		font-size: 19px;
 		font-weight: 700;

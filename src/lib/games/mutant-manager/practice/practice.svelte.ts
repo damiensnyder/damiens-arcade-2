@@ -112,6 +112,8 @@ export class Practice {
 		D: { formation: 0, play: 0 }
 	});
 	private called = $state.raw<Record<Side, Called | null>>({ O: null, D: null });
+	/** The defense that's picked runs the other way round. */
+	private turned = $state(false);
 	yardsToGo = $state(20);
 
 	result = $state.raw<SnapResult | null>(null);
@@ -651,8 +653,9 @@ export class Practice {
 			if (this.side === 'O') moveMan(alone, man, to, 'O');
 			return JSON.stringify(alone.players[man].steps);
 		};
-		const seen = new Set([key(this.play.m)]);
-		return plays.flatMap(({ name, m }) => {
+		const seen = new Set([key(this.facing(this.side, this.play.m))]);
+		return plays.flatMap(({ name, m: drawn }) => {
+			const m = this.facing(this.side, drawn);
 			const { steps, align } = m.players[man];
 			if (!steps.length || seen.has(key(m))) return [];
 			seen.add(key(m));
@@ -721,13 +724,34 @@ export class Practice {
 		this.called = { ...this.called, [side]: picked ?? null };
 	}
 
+	/** Mack turns his own calls around. */
+	get canFlip(): boolean {
+		return this.how.D !== 'mack';
+	}
+	get flipped(): boolean {
+		return this.turned && this.canFlip;
+	}
+	flip(): void {
+		if (!this.canFlip || this.busy) return;
+		if (this.result) this.stop();
+		this.turned = !this.turned;
+		if (!this.line || this.side !== 'D') return;
+		const { called, now } = this.line;
+		this.line = { called: mirror(called), now: mirror(now) };
+	}
+	/** A play as it's shown and drawn. */
+	facing(side: Side, play: PlayModel): PlayModel {
+		return side === 'D' && this.flipped ? mirror(play) : play;
+	}
+
 	/** The play that a side is lined up for. */
 	private lined = $derived.by((): Record<Side, NamedPlay | null> => {
 		const find = (side: Side): NamedPlay | null => {
 			const at: Called | null = this.how[side] === 'pick' ? this.at[side] : this.called[side];
 			const play = at && this.formationsOf(side)[at.formation]?.plays[at.play];
 			if (!play) return null;
-			return at.flipped ? { name: play.name + ', flipped', m: mirror(play.m) } : play;
+			const flipped = at.flipped || (side === 'D' && this.flipped);
+			return flipped ? { name: play.name + ', flipped', m: mirror(play.m) } : play;
 		};
 		return { O: find('O'), D: find('D') };
 	});
@@ -910,7 +934,7 @@ export class Practice {
 				}
 				practice.stop();
 				if (moved && practice.side === 'O') practice.moveInFormation(play, moved);
-				else practice.changePlay((p) => ({ ...p, m: play }));
+				else practice.changePlay((p) => ({ ...p, m: practice.facing(practice.side, play) }));
 			}
 		};
 	}
@@ -1109,7 +1133,8 @@ export class Practice {
 	/** The defensive play that's picked, whether or not it's being used. */
 	get pickedDefense(): NamedPlay | null {
 		const { formation, play } = this.at.D;
-		return this.formationsOf('D')[formation]?.plays[play] ?? null;
+		const picked = this.formationsOf('D')[formation]?.plays[play];
+		return picked ? { ...picked, m: this.facing('D', picked.m) } : null;
 	}
 
 	async runTest(against?: 'mack' | 'picked'): Promise<void> {

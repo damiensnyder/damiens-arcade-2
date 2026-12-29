@@ -48,12 +48,14 @@
 	const round = $derived(Math.ceil(match.drive / 2));
 	const note = $derived.by(() => {
 		if (match.scorer) return `No. ${match.scorer.man + 1}, +${match.scorer.points}`;
-		return match.result || lesson ? '' : `Drive ${round} of ${Math.max(DRIVES, round)}`;
+		if (match.result || lesson) return '';
+		return `Drive ${round}` + (round > DRIVES ? '' : ` of ${DRIVES}`);
 	});
 
 	function onkeydown(e: KeyboardEvent) {
 		if (e.metaKey || e.ctrlKey || e.altKey || summary) return;
-		if (adjusting) {
+		if (e.key === 'f' && !(e.target instanceof HTMLSelectElement)) match.flip();
+		else if (adjusting) {
 			if (e.key !== ' ' && e.key !== 'Enter') return;
 			if ((e.target as Element).closest('button, select, input, a')) return;
 			e.preventDefault();
@@ -117,6 +119,8 @@
 				editor={editor!}
 				mutants={teams[mine].mutants}
 				kit={kits[0]}
+				flipped={match.flipped}
+				onflip={match.canFlip ? () => match.flip() : undefined}
 				onready={() => match.snap()}
 			/>
 		{:else}

@@ -10,6 +10,7 @@ This was ported from the prototype page, version 1798496466-da4b. It reads what 
 - Each team gets nine drives of four downs, starting 30 yards out. The visitors start. There are no kicks.
 - A mutant's first touchdown is worth 1, the second 2, and so on. A safety is worth 1 to the defense.
 - The game is over early when a team is nine ahead after the home team's drive, and goes on while it's tied after nine drives.
+- That is with the mercy rule on, as it usually is. With it off, a game only ends when the team that's behind has had at least nine drives, no fewer than the other team, and didn't score on its last one. It's a rule of the game (`Rules` in `sim/game.ts`), which a career takes from the settings.
 - Nine body parts have a level from 1 to 9. The higher ones cost much more to service. The cap is $50M in Tier III, $200M in Tier II and $1B in Tier I at 9 a side, and in proportion to the number of players otherwise.
 - A play gives every player a script. Each part of it takes some of his Brains. For every 2 he has left, one thing in it can be changed at the line.
 
@@ -84,7 +85,7 @@ When a team is picked:
 - the playbook: at most nine formations of nine plays, players in legal places (`legalSpot`), each play readable (`parsePlay`)
 - that there's at least one play on each side that the team can run (`matchTeam` does this and the next one)
 
-When a play is called: that it's in the playbook and `canRun`, which covers the snap and everyone's Brains. The client sends its number, not the play.
+When a play is called: that it's in the playbook and `canRun`, which covers the snap and everyone's Brains. The client sends its number, not the play, and whether a defense is turned around (`mirror`).
 
 When something is changed at the line: that the script has the same steps in the same order, and that `changesBetween` is within what the player's spare Brains allow (`Editor.changesFor` has the sum, and should move to `plays/edit.ts` then).
 
@@ -100,8 +101,8 @@ Messages need a size limit. A whole playbook is about 60 kB.
 
 ### Queues and rooms
 
-- A queue is a list of who is waiting for each tier. When there are two, the server makes a room for them with fixed settings (9v9, that tier, clock on) and sends both its code. There's no rating.
-- The room is the same thing as a private one. Private rooms can also be 7v7 or 11v11, have the clock off, and have no cap if both want that.
+- A queue is a list of who is waiting for each tier. When there are two, the server makes a room for them with fixed settings (9v9, that tier, clock on, mercy rule on) and sends both its code. There's no rating.
+- The room is the same thing as a private one. Private rooms can also be 7v7 or 11v11, have the clock or the mercy rule off (`Rules`, handed to `newGame`), and have no cap if both want that.
 - Between games, each player can pick another team or playbook and says when they're ready. Two who are ready are a rematch, with home and away swapped.
 - Rooms are only in memory now, so a game is lost when the server restarts. That's fine for a start.
 

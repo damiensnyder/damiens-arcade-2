@@ -18,6 +18,20 @@
 	] as const;
 </script>
 
+{#snippet choice(name: string, now: boolean, set: (on: boolean) => void)}
+	<div role="group" aria-label={name}>
+		<h2>{name}</h2>
+		<div class="choices">
+			{#each [false, true] as value (value)}
+				{@const on = now === value}
+				<button class:on aria-pressed={on} onclick={() => set(value)}>
+					<b>{value ? 'On' : 'Off'}</b>
+				</button>
+			{/each}
+		</div>
+	</div>
+{/snippet}
+
 <div class="settings" class:short={save}>
 	{#if save}
 		<h2>Save</h2>
@@ -47,14 +61,9 @@
 		{/each}
 	</div>
 
-	<h2>Play clock</h2>
-	<div class="choices clock">
-		{#each [false, true] as value (value)}
-			{@const on = game.settings.playClock === value}
-			<button class:on aria-pressed={on} onclick={() => game.setPlayClock(value)}>
-				<b>{value ? 'On' : 'Off'}</b>
-			</button>
-		{/each}
+	<div class="switches">
+		{@render choice('Play clock', game.settings.playClock, (on) => game.setPlayClock(on))}
+		{@render choice('Mercy rule', game.settings.mercyRule, (on) => game.setMercyRule(on))}
 	</div>
 </div>
 
@@ -121,7 +130,13 @@
 		line-height: var(--label);
 	}
 
-	.clock b {
+	.switches {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 4px;
+	}
+
+	.switches b {
 		font-size: 36px;
 		line-height: var(--clock);
 	}
