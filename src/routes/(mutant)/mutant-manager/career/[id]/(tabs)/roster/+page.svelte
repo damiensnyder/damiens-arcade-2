@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import { payOf, swapProblem } from '$lib/games/mutant-manager/career/finances.js';
 	import { leagueOf, squadOf, tierOf } from '$lib/games/mutant-manager/career/season.js';
-	import { money, payroll } from '$lib/games/mutant-manager/parts.js';
+	import { funds, payroll } from '$lib/games/mutant-manager/parts.js';
 	import { game } from '$lib/games/mutant-manager/state.svelte.js';
 	import { capOf } from '$lib/games/mutant-manager/teams/leagues.js';
 	import CapMeter from '$lib/games/mutant-manager/ui/parts/CapMeter.svelte';
@@ -42,7 +42,7 @@
 {:else}
 	<TeamHeader label={team} {team} onpick={() => (picking = true)}>
 		<div class="money">
-			{#if mine}<p>Funds available: <b>{money(career.bank)}</b></p>{/if}
+			{#if mine}<p>Funds available: <b>{funds(career.bank)}</b></p>{/if}
 			<CapMeter pay={mine ? payOf(career) : payroll(mutants)} {cap} />
 		</div>
 	</TeamHeader>

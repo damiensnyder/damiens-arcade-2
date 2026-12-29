@@ -49,12 +49,6 @@ export const TEAM_SIZES: readonly TeamSize[] = [7, 9, 11];
 /** Yards from sideline to sideline. */
 export const FIELD_WIDTH: Record<TeamSize, number> = { 7: 30, 9: 36, 11: 42 };
 
-/**
- * Money is counted in millions, and always a whole number of dollars. Two equal amounts are then the same number, however
- * each was arrived at.
- */
-export const dollars = (v: number) => Math.round(v * 1e6) / 1e6;
-
 export function costOf(mutant: Levels): number {
 	return PARTS.reduce((sum, part) => sum + PRICES[mutant[part]], 0);
 }
@@ -65,7 +59,7 @@ export function payroll(team: readonly Levels[]): number {
 
 /** A new part costs two and a half times its service, and the old one brings in twice its own. */
 export function swapCost(from: number, to: number): number {
-	return from === to ? 0 : dollars(PRICES[to] * 2.5 - PRICES[from] * 2);
+	return from === to ? 0 : PRICES[to] * 2.5 - PRICES[from] * 2;
 }
 
 /** To the nearest $0.1M, as money is shown. Halves go up, however they came out in binary. */
@@ -79,3 +73,6 @@ export function money(millions: number): string {
 	if (v >= 1000) return `${sign}$${+(v / 1000).toFixed(2)}B`;
 	return v >= 1 ? `${sign}$${v}M` : `${sign}$${Math.round(v * 1000)}k`;
 }
+
+/** What a team has left. Below nothing it shows as nothing, until there's money again. */
+export const funds = (millions: number) => money(Math.max(0, millions));

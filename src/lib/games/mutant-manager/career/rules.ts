@@ -1,6 +1,6 @@
 // How a career goes on: a new one, the end of each week, the end of the season, and who moves up and down before the next.
 
-import { dollars, type TeamSize } from '../parts.js';
+import type { TeamSize } from '../parts.js';
 import { hash, randomFrom, shuffle, type Random } from '../random.js';
 import {
 	HOME_LEAGUE,
@@ -65,7 +65,7 @@ export function createCareer({ city, league, size, isNew, seed }: NewCareer): Ca
 	const cap = capOf(tier, size);
 	const mutants = teamRoster({ team: city, key: city + seed, size, tier, limit: cap * 0.95 });
 	const now = Date.now();
-	const bank = dollars(cap * STARTING_FUNDS);
+	const bank = cap * STARTING_FUNDS;
 	const career: Career = {
 		id: newId(),
 		name: null,
@@ -238,8 +238,8 @@ function closeSeason(career: Career): Career {
 	const relegated = feedersOf(league).length;
 
 	const prizes: SeasonSummary['prizes'] = [];
-	if (isChampion) prizes.push({ name: 'Champions', amount: dollars(cap * TITLE_PRIZE) });
-	if (cup?.won) prizes.push({ name: 'Solar System Cup', amount: dollars((CUP_PRIZE * size) / 9) });
+	if (isChampion) prizes.push({ name: 'Champions', amount: cap * TITLE_PRIZE });
+	if (cup?.won) prizes.push({ name: 'Solar System Cup', amount: (CUP_PRIZE * size) / 9 });
 
 	// the champion is asked first, and then the next one, until somebody wants to move up
 	const { above } = LEAGUES[league];
@@ -285,7 +285,7 @@ function closeSeason(career: Career): Career {
 		leaders: teamLeaders(career, season.teams),
 		teamLeaders: Object.fromEntries(season.teams.map((t) => [t, teamLeaders(career, [t])]))
 	};
-	const prize = dollars(prizes.reduce((sum, p) => sum + p.amount, 0));
+	const prize = prizes.reduce((sum, p) => sum + p.amount, 0);
 	return {
 		...(prize ? enter(career, { key: 'end', prize }) : career),
 		phase: 'over',
@@ -394,8 +394,8 @@ export function newSeason(career: Career, accepts: boolean): Career {
 		matchup: career.matchup && { ...career.matchup, squadBook: null }
 	};
 	const movedUp = careerTier(next) > careerTier(career);
-	next.joiningBonus = movedUp ? dollars(careerCap(next) * JOINING_BONUS) : 0;
-	next.bank = dollars(next.bank + next.joiningBonus);
+	next.joiningBonus = movedUp ? careerCap(next) * JOINING_BONUS : 0;
+	next.bank = next.bank + next.joiningBonus;
 	next.accounts = openAccounts(next.bank, next.joiningBonus);
 	// a team's own playbook is made for its league. Yours comes along as it is
 	if (careerTier(next) !== careerTier(career)) next.book ??= ownBook(career, city);
