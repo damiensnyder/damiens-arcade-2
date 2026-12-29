@@ -1,6 +1,6 @@
 // A team's money: what it earns, what its parts cost, and the accounts of the season. All of it is in millions.
 
-import { PRICES, payroll, swapCost, tenths, dollars, type Part } from '../parts.js';
+import { PRICES, payroll, swapCost, tenths, type Part } from '../parts.js';
 import { careerCap, seasonOf } from './season.js';
 import type { Account, Career, Fixture } from './types.js';
 
@@ -13,27 +13,18 @@ export const JOINING_BONUS = 0.1;
 
 export const weeksOf = (career: Career) => seasonOf(career).schedule.length;
 export const payOf = (career: Career) => payroll(career.mutants);
-/** One of `n` equal parts of an amount, counted from 0. All of them together come to exactly that amount. */
-const share = (total: number, i: number, n: number) =>
-	dollars(dollars((total * (i + 1)) / n) - dollars((total * i) / n));
+export const overCap = (career: Career) => Math.max(0, payOf(career) - careerCap(career));
 
 const gamesOf = (career: Career) => career.order.length - 1;
 /** A year of service is paid in equal parts, one with each game of the season. */
-export function gameCost(career: Career): number {
-	const { city, week } = career;
-	const weeks = seasonOf(career).schedule.slice(0, week);
-	const played = weeks.filter((games) => games.some((g) => g.home === city || g.away === city));
-	return share(payOf(career), played.length, gamesOf(career));
-}
-export const overCap = (career: Career) => Math.max(0, dollars(payOf(career) - careerCap(career)));
+export const gameCost = (career: Career) => payOf(career) / gamesOf(career);
 
 /** Why a man can't have a part, or null if he can. Going down a level is always fine. */
 export function swapProblem(career: Career, man: number, part: Part, level: number): string | null {
 	const now = career.mutants[man][part];
 	if (level < now) return null;
-	const pay = dollars(payOf(career) + PRICES[level] - PRICES[now]);
-	if (pay > careerCap(career)) return 'Over the service cap';
-	// judged by what's on the screen, so a part is never out of reach at a price that looks the same as the funds
+	if (overCap(swapPart(career, man, part, level))) return 'Over the service cap';
+	// what looks affordable is, even if the funds end up a little below nothing
 	return tenths(swapCost(now, level)) > tenths(career.bank) ? 'Not enough money' : null;
 }
 
@@ -41,7 +32,7 @@ export function swapProblem(career: Career, man: number, part: Part, level: numb
 export function swapPart(career: Career, man: number, part: Part, level: number): Career {
 	const mutants = career.mutants.map((m, i) => (i === man ? { ...m, [part]: level } : m));
 	const cost = swapCost(career.mutants[man][part], level);
-	return { ...career, mutants, bank: dollars(career.bank - cost) };
+	return { ...career, mutants, bank: career.bank - cost };
 }
 
 // ---------- what it earns
@@ -59,14 +50,13 @@ export function winRate({ recent }: Career): number {
 export const withResult = (recent: string, won: boolean) => (recent + +won).slice(-RECENT);
 
 /** Half of the cap comes in evenly over the weeks of the season. */
-export const weeklyShare = (career: Career) =>
-	share(careerCap(career) / 2, career.week, weeksOf(career));
+export const weeklyShare = (career: Career) => careerCap(career) / weeksOf(career) / 2;
 
 /** What the team is paid for a game, more after winning and most of all at home. The cup pays like the playoffs. */
 export function gamePay(career: Career, game: Fixture): number {
 	const cap = careerCap(career);
 	const base = career.phase === 'season' ? cap / gamesOf(career) / 2 : cap / 5;
-	return dollars(base * (1 + winRate(career) * (game.home === career.city ? 1 : 0.5)));
+	return base * (1 + winRate(career) * (game.home === career.city ? 1 : 0.5));
 }
 
 // ---------- the accounts
@@ -80,7 +70,7 @@ type Entry = Pick<Account, 'key'> & Partial<Omit<Account, 'funds'>>;
 
 export function enter(career: Career, entry: Entry): Career {
 	const line = { league: 0, game: 0, service: 0, prize: 0, ...entry };
-	const bank = dollars(career.bank + line.league + line.game + line.prize - line.service);
+	const bank = career.bank + line.league + line.game + line.prize - line.service;
 	return { ...career, bank, accounts: [...career.accounts, { ...line, funds: bank }] };
 }
 
@@ -100,7 +90,7 @@ export function settleUp(career: Career, key: string, game: Fixture | null, won:
 /** What went into parts, or came out of them, before each line of the accounts, and since the last one. */
 export function partsBought({ accounts, bank }: Career): number[] {
 	const before = accounts.map((a, i) =>
-		i ? dollars(accounts[i - 1].funds + a.league + a.game + a.prize - a.service - a.funds) : 0
+		i ? accounts[i - 1].funds + a.league + a.game + a.prize - a.service - a.funds : 0
 	);
-	return [...before, dollars((accounts.at(-1)?.funds ?? bank) - bank)];
+	return [...before, (accounts.at(-1)?.funds ?? bank) - bank];
 }

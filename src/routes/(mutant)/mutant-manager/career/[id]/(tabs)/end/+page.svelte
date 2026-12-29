@@ -3,7 +3,7 @@
 	import { JOINING_BONUS } from '$lib/games/mutant-manager/career/finances.js';
 	import { calendarYear } from '$lib/games/mutant-manager/career/types.js';
 	import { capOf, inLeague, LEAGUES } from '$lib/games/mutant-manager/teams/leagues.js';
-	import { money } from '$lib/games/mutant-manager/parts.js';
+	import { funds, money } from '$lib/games/mutant-manager/parts.js';
 	import { game } from '$lib/games/mutant-manager/state.svelte.js';
 	import { teamStyle } from '$lib/games/mutant-manager/ui/colors.js';
 	import LeaderList from '$lib/games/mutant-manager/ui/parts/LeaderList.svelte';
@@ -83,7 +83,7 @@
 		{#each earned as { name, amount } (name)}
 			<div class="leader"><span>{name}</span><b></b><em>+{money(amount)}</em></div>
 		{/each}
-		<div class="leader"><span>Funds available</span><b></b><em>{money(career.bank)}</em></div>
+		<div class="leader"><span>Funds available</span><b></b><em>{funds(career.bank)}</em></div>
 	</div>
 
 	{#if summary.invitation}

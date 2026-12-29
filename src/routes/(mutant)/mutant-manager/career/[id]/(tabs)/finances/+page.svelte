@@ -10,7 +10,7 @@
 	import { gameNow } from '$lib/games/mutant-manager/career/rules.js';
 	import { careerCap, gamesOf } from '$lib/games/mutant-manager/career/season.js';
 	import { calendarYear, type Account } from '$lib/games/mutant-manager/career/types.js';
-	import { money } from '$lib/games/mutant-manager/parts.js';
+	import { funds, money, tenths } from '$lib/games/mutant-manager/parts.js';
 	import { game } from '$lib/games/mutant-manager/state.svelte.js';
 	import { inLeague } from '$lib/games/mutant-manager/teams/leagues.js';
 	import CapMeter from '$lib/games/mutant-manager/ui/parts/CapMeter.svelte';
@@ -71,13 +71,13 @@
 			const key = phase === 'cup' ? `c${cup!.round}` : `p${playoffs!.length - 1}`;
 			return { ...none, key, ...nameOf(key), game: gamePay(career, mine) };
 		}
-		return bought ? { ...none, key: 'next', when: 'Now', what: '', funds: career.bank } : null;
+		return tenths(bought) ? { ...none, key: 'next', when: 'Now', what: '', funds: career.bank } : null;
 	});
 
 	const sum = (of: (row: Row) => number) => rows.reduce((total, row) => total + of(row), 0);
 	const height = $derived(Math.min(54, (stage.height - 170) / (rows.length + (next ? 2 : 1))));
 
-	const signed = (v: number) => (v ? (v > 0 ? '+' : '') + money(v) : '');
+	const signed = (v: number) => (tenths(v) ? (v > 0 ? '+' : '') + money(v) : '');
 </script>
 
 {#snippet amounts(row: Omit<Row, 'key' | 'when' | 'what'>)}
@@ -86,11 +86,11 @@
 	<td>{signed(row.prize)}</td>
 	<td>{signed(-row.service)}</td>
 	<td>{signed(-row.parts)}</td>
-	<td class="funds">{row.funds === null ? '' : money(row.funds)}</td>
+	<td class="funds">{row.funds === null ? '' : funds(row.funds)}</td>
 {/snippet}
 
 <header>
-	<p>Funds available: <b>{money(career.bank)}</b></p>
+	<p>Funds available: <b>{funds(career.bank)}</b></p>
 	<p>Win rate, last ten games: <b>{Math.round(winRate(career) * 100)}%</b></p>
 	<div><CapMeter pay={payOf(career)} cap={careerCap(career)} /></div>
 </header>
