@@ -138,7 +138,7 @@
 	}
 
 	td {
-		height: 47px;
+		height: calc(47px + var(--taller) / 11);
 		padding: 0;
 		border-top: 2px solid var(--slate);
 		text-align: center;

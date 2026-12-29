@@ -4,24 +4,28 @@
 	import { money, type TeamSize } from '../../parts.js';
 	import { LEAGUES, LEAGUE_IDS, TIER_NAMES, capOf, type LeagueId } from '../../teams/leagues.js';
 	import { teamStyle } from '../colors.js';
+	import { useStage } from '../stage.svelte.js';
 
 	interface Props {
 		size: TeamSize;
 		/** Who is in which league. The usual if there's no career. */
 		members?: Career['members'] | null;
 		current?: string | null;
+		/** What's above it on the stage, and below. */
 		top: number;
-		height: number;
+		bottom?: number;
 		onteam?: (team: string, league: LeagueId) => void;
 		onleague?: (league: LeagueId) => void;
 	}
-	let { size, members = null, current = null, top, height, onteam, onleague }: Props = $props();
+	let { size, members = null, current = null, top, bottom = 0, onteam, onleague }: Props = $props();
 
 	const TIERS = [2, 1, 0] as const;
 	const tiers = TIERS.map((tier) => ({
 		tier,
 		leagues: LEAGUE_IDS.filter((id) => LEAGUES[id].tier === tier)
 	}));
+	const stage = useStage();
+	const height = $derived(stage.height - top - bottom);
 	const row = $derived(height / LEAGUE_IDS.length);
 
 	/** Long names need smaller letters, above all in a full row. */

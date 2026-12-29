@@ -50,7 +50,6 @@
 		size={career.size}
 		members={career.members}
 		top={120}
-		height={690}
 		onteam={(t) => {
 			picking = false;
 			void goto('?team=' + encodeURIComponent(t), { replaceState: true });
@@ -141,7 +140,7 @@
 	}
 
 	.games > :global(.row:not(:has(.inside))) {
-		max-height: 74px;
+		max-height: calc(74px + var(--taller) / 10);
 	}
 
 	.now {
@@ -160,7 +159,7 @@
 	}
 
 	.second {
-		left: 830px !important;
+		left: calc(830px + var(--wider) / 2) !important;
 	}
 
 	.result {

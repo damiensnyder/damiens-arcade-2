@@ -6,13 +6,15 @@
 	import { game } from '$lib/games/mutant-manager/state.svelte.js';
 	import { LEAGUES, inLeague } from '$lib/games/mutant-manager/teams/leagues.js';
 	import { teamStyle } from '$lib/games/mutant-manager/ui/colors.js';
+	import { useStage } from '$lib/games/mutant-manager/ui/stage.svelte.js';
 
 	const career = $derived(game.career!);
 	const lists = $derived([
 		{ title: 'Going up', news: career.news.filter((n) => n.kind === 'up') },
 		{ title: 'Going down', news: career.news.filter((n) => n.kind === 'down') }
 	]);
-	const row = $derived(Math.min(56, 560 / Math.max(1, ...lists.map((l) => l.news.length))));
+	const stage = useStage();
+	const row = $derived(Math.min(60, (stage.height - 250) / Math.max(1, ...lists.map((l) => l.news.length))));
 	const moved = $derived(career.from !== career.league);
 	const over = $derived(overCap(career));
 	const move = $derived(career.joiningBonus ? 'moves up to' : moved ? 'drops to' : 'stays in');
@@ -75,11 +77,11 @@
 
 	section {
 		position: absolute;
-		inset: 190px 720px 0 0;
+		inset: 190px 50% 0 0;
 	}
 
 	section + section {
-		inset: 190px 0 0 720px;
+		inset: 190px 0 0 50%;
 	}
 
 	h2 {

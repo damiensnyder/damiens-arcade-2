@@ -38,7 +38,7 @@
 
 	button.large {
 		top: 64px;
-		left: 668px;
+		left: var(--side);
 		width: 104px;
 		height: 112px;
 		margin: 0;

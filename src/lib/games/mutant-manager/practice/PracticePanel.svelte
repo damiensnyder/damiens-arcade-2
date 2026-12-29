@@ -256,7 +256,7 @@
 <style>
 	.panel {
 		position: absolute;
-		inset: 64px 0 0 772px;
+		inset: 64px 0 0 var(--field);
 		display: flex;
 		flex-direction: column;
 		background: var(--ink);

@@ -18,6 +18,7 @@
 	import LeaderList from '$lib/games/mutant-manager/ui/parts/LeaderList.svelte';
 	import LevelColumn from '$lib/games/mutant-manager/ui/parts/LevelColumn.svelte';
 	import TopBar from '$lib/games/mutant-manager/ui/parts/TopBar.svelte';
+	import { matchupSizes, useStage } from '$lib/games/mutant-manager/ui/stage.svelte.js';
 	import { capitalize, ordinal, score } from '$lib/games/mutant-manager/ui/text.js';
 
 	const career = $derived(game.career!);
@@ -25,6 +26,8 @@
 	const mine = $derived(gameNow(career));
 	const home = $derived(mine?.home === career.city);
 	const teams = $derived(mine ? [career.city, home ? mine.away : mine.home] : []);
+	const stage = useStage();
+	const size = $derived(matchupSizes(stage, career.size));
 	const books = $derived(game.shelf!.books);
 	const progress = $derived(mine && game.simulating === mine.key ? game.live[mine.key] : null);
 	const started = $derived(
@@ -66,40 +69,41 @@
 {#if mine}
 	<TopBar {title} back={base} />
 
-	{#each teams as team, side (team)}
-		{@const mutants = squadOf(career, team)}
-		{@const place = placeOf(career, team)}
-		{@const width = 668 / mutants.length}
-		<section class:away={side} style={teamStyle(team)}>
-			<h2 class="wide" class:long={team.length > 13}>{team}</h2>
-			<p>
-				{#if place}{score(place.wins, place.losses)}, {ordinal(place.place)}{/if}
-			</p>
-			{#if progress}<em class="score">{progress.score[(side === 0) === home ? 0 : 1]}</em>{/if}
-			<div class="mutants">
-				{#each mutants as levels, index (index)}
-					{@const background = laneOf(team, index)}
-					<div style:background style:color={inkOn(background)}>
-						<span>
-							<Figure
-								{levels}
-								{index}
-								{background}
-								clothes={clothesOf(team)}
-								width={Math.min(116, width * 1.45)}
-								height={Math.min(188, width * 2.35)}
-							/>
-						</span>
-						<LevelColumn {levels} colors={colorsOf(team)} row={27} />
-					</div>
-				{/each}
-			</div>
-			<div class="leaders"><LeaderList leaders={teamLeaders(career, [team])} /></div>
-		</section>
-	{/each}
+	<div class="matchup" style={size.style}>
+		{#each teams as team, side (team)}
+			{@const mutants = squadOf(career, team)}
+			{@const place = placeOf(career, team)}
+			<section class:away={side} style={teamStyle(team)}>
+				<h2 class="wide" class:long={team.length > 13}>{team}</h2>
+				<p>
+					{#if place}{score(place.wins, place.losses)}, {ordinal(place.place)}{/if}
+				</p>
+				{#if progress}<em class="score">{progress.score[(side === 0) === home ? 0 : 1]}</em>{/if}
+				<div class="mutants">
+					{#each mutants as levels, index (index)}
+						{@const background = laneOf(team, index)}
+						<div style:background style:color={inkOn(background)}>
+							<span>
+								<Figure
+									{levels}
+									{index}
+									{background}
+									clothes={clothesOf(team)}
+									width={size.wide}
+									height={size.tall}
+								/>
+							</span>
+							<LevelColumn {levels} colors={colorsOf(team)} row={size.row} />
+						</div>
+					{/each}
+				</div>
+				<div class="leaders"><LeaderList leaders={teamLeaders(career, [team])} /></div>
+			</section>
+		{/each}
 
-	<div class="parts">
-		{#each PARTS as part (part)}<i>{PART_NAMES[part]}</i>{/each}
+		<div class="parts">
+			{#each PARTS as part (part)}<i>{PART_NAMES[part]}</i>{/each}
+		</div>
 	</div>
 
 	<div class="actions">
@@ -136,18 +140,22 @@
 {/if}
 
 <style>
+	.matchup {
+		display: contents;
+	}
+
 	section {
 		position: absolute;
 		top: 64px;
-		width: 668px;
-		height: 626px;
+		width: var(--side);
+		height: calc(var(--height) - 184px);
 		overflow: hidden;
 		background: var(--main);
 		color: var(--on-main);
 	}
 
 	.away {
-		left: 772px;
+		left: calc(var(--side) + 104px);
 	}
 
 	h2 {
@@ -183,6 +191,7 @@
 	}
 
 	.mutants > div {
+		--level-size: calc(19px + var(--taller) * 0.02);
 		flex: 1 1 0;
 		min-width: 0;
 		overflow: hidden;
@@ -193,29 +202,30 @@
 		display: flex;
 		align-items: flex-end;
 		justify-content: center;
-		height: 180px;
+		height: var(--figures);
 	}
 
 	.parts {
 		position: absolute;
-		top: 356px;
-		left: 668px;
+		top: calc(176px + var(--figures));
+		left: var(--side);
 		width: 104px;
 		text-align: center;
-		line-height: 27px;
+		line-height: var(--row);
 		color: var(--muted);
 	}
 
 	.parts i {
 		display: block;
-		height: 27px;
+		height: var(--row);
 		font-size: 17px;
 		font-weight: 700;
 	}
 
 	.leaders {
 		position: absolute;
-		inset: 537px 0 0;
+		inset: auto 0 0;
+		height: 89px;
 		display: flex;
 		gap: 18px;
 		padding: 9px 26px 0;
@@ -251,7 +261,8 @@
 
 	.actions {
 		position: absolute;
-		inset: 690px 0 0;
+		inset: auto 0 0;
+		height: 120px;
 		display: flex;
 		text-align: center;
 	}

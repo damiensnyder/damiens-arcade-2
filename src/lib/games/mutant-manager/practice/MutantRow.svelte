@@ -15,6 +15,7 @@
 	}
 	let { mutants, kit, picked, canPick = () => true, onpick }: Props = $props();
 
+	/** Of a picture. */
 	const width = $derived(668 / mutants.length);
 </script>
 

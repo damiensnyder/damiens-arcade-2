@@ -43,7 +43,7 @@
 <svelte:window {onkeydown} />
 
 <div class="field">
-	<Field scene={replay.stadium} {look} {view} height={810} onpress={() => replay.toggle()} />
+	<Field scene={replay.stadium} {look} {view} onpress={() => replay.toggle()} />
 </div>
 
 <div class="panel">
@@ -81,7 +81,7 @@
 
 	.panel {
 		position: absolute;
-		inset: 0 0 0 772px;
+		inset: 0 0 0 var(--field);
 		display: flex;
 		flex-direction: column;
 		padding: 8px 22px 20px;

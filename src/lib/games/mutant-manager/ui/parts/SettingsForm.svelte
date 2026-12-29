@@ -63,16 +63,16 @@
 		position: absolute;
 		inset: 64px 0 0;
 		--heading: 76px;
-		--picture: 372px;
+		--picture: calc(372px + var(--taller) * 0.75);
 		--label: 78px;
-		--clock: 140px;
+		--clock: calc(140px + var(--taller) * 0.25);
 	}
 
 	.settings.short {
 		--heading: 60px;
-		--picture: 296px;
+		--picture: calc(296px + var(--taller) * 0.75);
 		--label: 70px;
-		--clock: 110px;
+		--clock: calc(110px + var(--taller) * 0.25);
 	}
 
 	h2 {

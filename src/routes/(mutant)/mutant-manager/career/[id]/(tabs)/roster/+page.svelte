@@ -33,7 +33,6 @@
 		size={career.size}
 		members={career.members}
 		top={120}
-		height={690}
 		onteam={(t) => {
 			picking = false;
 			void goto('?team=' + encodeURIComponent(t), { replaceState: true });

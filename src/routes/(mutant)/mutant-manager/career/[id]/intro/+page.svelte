@@ -15,8 +15,8 @@
 </script>
 
 <TopBar back="/mutant-manager" />
-<MutantLane team={career.city} mutants={career.mutants} top={64} height={400} />
-<MackSays top={464} height={226}>
+<MutantLane team={career.city} mutants={career.mutants} top={64} bottom={346} />
+<MackSays height={226}>
 	<p>
 		Hey Coach. I’m Mack, your assistant. I’ll be helping you run the day-to-day of this team. It
 		looks like this is your first season of mutant football. Do you want me to show you the ropes?

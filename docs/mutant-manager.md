@@ -36,7 +36,7 @@ In `src/lib/games/mutant-manager/`:
 
 `sim`, `plays`, `teams`, `career`, `files` and `match/team.ts` don't touch the browser, so the server can import them as they are.
 
-The pages are in `src/routes/(mutant)/mutant-manager/`. They are laid out on a stage of 1440 by 810 that is scaled to fit the window, and aren't rendered on the server, since everything they show is in the player's browser.
+The pages are in `src/routes/(mutant)/mutant-manager/`. They are laid out on a stage that is scaled to fit the window: 1440 by 810, or wider or taller where the window is, up to 20:9 and 4:3 (`ui/stage.svelte.ts`). They aren't rendered on the server, since everything they show is in the player's browser.
 
 ## Two forms of a play
 

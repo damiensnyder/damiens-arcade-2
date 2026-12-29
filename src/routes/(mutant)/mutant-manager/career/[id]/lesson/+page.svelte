@@ -77,8 +77,8 @@
 		</div>
 		<Roster team={city} {mutants} top={190} explains={step === 'parts'} />
 	{:else if step === 'rules'}
-		<MutantLane team={city} {mutants} top={64} height={236} />
-		<MackSays top={300} height={390} long>
+		<MutantLane team={city} {mutants} top={64} bottom={510} />
+		<MackSays height={390} long>
 			<p>
 				Now let’s do a couple practice drives to get used to the rule changes and play-calling. You
 				probably already noticed one thing that’s different: the field’s only 40 yards. But you only
@@ -95,8 +95,8 @@
 		</MackSays>
 		<div class="choice"><button class="yes" onclick={drives}>Let’s go</button></div>
 	{:else}
-		<MutantLane team={city} {mutants} top={64} height={400} />
-		<MackSays top={464} height={226}>
+		<MutantLane team={city} {mutants} top={64} bottom={346} />
+		<MackSays height={226}>
 			<p>
 				We play {games === 8 || games === 11 ? 'an' : 'a'} {games}-game season, round-robin. The top
 				4 teams make the playoffs, and if we win {isTop

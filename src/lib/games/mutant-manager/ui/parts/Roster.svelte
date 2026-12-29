@@ -16,6 +16,7 @@
 	import { clothesOf, colorsOf, inkOn, laneOf } from '../colors.js';
 	import Figure from '../Figure.svelte';
 	import { anchorsOf } from '../figure.js';
+	import { useStage } from '../stage.svelte.js';
 	import LevelColumn from './LevelColumn.svelte';
 
 	interface Props {
@@ -51,20 +52,21 @@
 	let part = $state<Part | null>(null);
 	let pinned = $state(false);
 
+	const stage = useStage();
 	const count = $derived(mutants.length);
 	const man = $derived(Math.min(picked, count - 1));
 	const mutant = $derived(mutants[man]);
 
-	const height = $derived(810 - top);
-	const lane = $derived(Math.min(134, Math.floor(768 / (count - 1))));
-	const center = $derived(1440 - 2 * EDGE - lane * (count - 1));
-	const row = $derived(Math.min(40, (height - 300) / count + 8, (height - 262) / 9.6));
+	const height = $derived(stage.height - top);
+	const lane = $derived(Math.floor((768 + stage.wider * 0.7) / (count - 1)));
+	const center = $derived(stage.width - 2 * EDGE - lane * (count - 1));
+	const row = $derived(Math.min(40 + stage.taller * 0.07, (height - 300) / count + 8, (height - 262) / 9.6));
 	const small = $derived(height - 9 * row - 74);
 
 	const x = $derived(EDGE + man * lane);
 	const background = $derived(laneOf(team, man));
 	const ink = $derived(inkOn(background));
-	const tall = $derived(Math.min(height - 76, 600));
+	const tall = $derived(Math.min(height - 76, center * 1.19));
 	const wide = $derived(tall * 0.618);
 	const labelAt = (p: Part) => 62 + (LEFT[p] ?? RIGHT[p])! * (height - 84);
 
@@ -84,12 +86,12 @@
 	const popup = $derived.by(() => {
 		if (!part || !explains) return null;
 		const level = mutant[part];
-		const left = part in LEFT ? x >= POPUP : x + center + POPUP > 1440;
+		const left = part in LEFT ? x >= POPUP : x + center + POPUP > stage.width;
 		const room = edit ? 318 : 190;
 		return {
 			part,
 			level,
-			place: left ? `right:${1440 - x - 2}px` : `left:${x + center - 2}px`,
+			place: left ? `right:${stage.width - x - 2}px` : `left:${x + center - 2}px`,
 			top: Math.min(labelAt(part) - 6, height - room),
 			problem: edit && level < MAX_LEVEL ? edit.problem(man, part, level + 1) : null
 		};
@@ -324,7 +326,7 @@
 		height: 100%;
 		overflow: hidden;
 		text-align: center;
-		--level-size: 22px;
+		--level-size: calc(22px + var(--taller) * 0.03);
 	}
 
 	.lane:hover {

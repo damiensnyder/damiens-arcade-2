@@ -10,8 +10,8 @@
 		scene: Scene;
 		look: FieldLook;
 		view: FieldView;
-		width?: number;
-		height: number;
+		/** All that's over the field on the stage. */
+		above?: number;
 		cursor?: string;
 		/** Hands back whether to go on following the pointer. */
 		onpress?: (at: FieldPoint) => boolean | void;
@@ -22,8 +22,7 @@
 		scene,
 		look,
 		view,
-		width = 772,
-		height,
+		above = 0,
 		cursor = 'default',
 		onpress,
 		onmove,
@@ -31,6 +30,8 @@
 	}: Props = $props();
 
 	const stage = useStage();
+	const width = $derived(stage.field);
+	const height = $derived(stage.height - above);
 	let holder: HTMLDivElement;
 	let renderer = $state.raw<Renderer | null>(null);
 	let following = false;

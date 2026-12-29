@@ -74,7 +74,7 @@
 			scene={practice.stadium}
 			look={practice.fieldLook}
 			view={field}
-			height={746}
+			above={64}
 			cursor={practice.drawing ? 'crosshair' : 'default'}
 			onpress={practice.press}
 			onmove={editor.move}

@@ -6,6 +6,7 @@
 	import { game } from '$lib/games/mutant-manager/state.svelte.js';
 	import Figure from '$lib/games/mutant-manager/ui/Figure.svelte';
 	import { clothesOf, laneOf, teamStyle } from '$lib/games/mutant-manager/ui/colors.js';
+	import { useStage } from '$lib/games/mutant-manager/ui/stage.svelte.js';
 	import { whenText } from '$lib/games/mutant-manager/ui/text.js';
 
 	const last = $derived(game.entries[0]);
@@ -27,13 +28,23 @@
 		return { team, index: number - 1, levels, background: laneOf(team, i) };
 	});
 
+	const stage = useStage();
+	/** The menu, the picture beside it and the story under that. */
+	const menu = $derived(500 + stage.wider * 0.3);
+	const picture = $derived(440 + stage.taller * 0.45);
+	const tall = $derived(Math.min(picture * 0.868, ((stage.width - menu) / TEAMS.length) * 2.85));
+	/** As large as there's room for. */
+	const letters = $derived(
+		20.5 * Math.sqrt(((stage.height - picture) / 370) * ((stage.width - menu - 96) / 844))
+	);
+
 	async function goOn() {
 		const career = await game.open(last.id);
 		if (career) await goto(game.pathFor(career));
 	}
 </script>
 
-<nav>
+<nav style:width="{menu}px">
 	<h1>Mutant<br />Manager</h1>
 	{#if last}
 		<button class="team" style={teamStyle(last.city)} onclick={goOn}>
@@ -48,15 +59,20 @@
 	<a href="/" class="arcade"><b>Back to arcade</b></a>
 </nav>
 
-<div class="lanes">
+<div class="lanes" style:left="{menu}px" style:height="{picture}px">
 	{#each posing as { team, index, levels, background } (team)}
 		<div class="lane" style:background>
-			<Figure {levels} {index} {background} clothes={clothesOf(team)} width={236} height={382} />
+			<Figure {levels} {index} {background} clothes={clothesOf(team)} width={tall * 0.618} height={tall} />
 		</div>
 	{/each}
 </div>
 
-<div class="story">
+<div
+	class="story"
+	style:left="{menu}px"
+	style:top="{picture}px"
+	style:font-size="{letters}px"
+>
 	<p>
 		The year is 2101. American football is a global game now, but it doesn’t look like it used to. For
 		one thing, it’s no longer played by humans.
@@ -80,7 +96,6 @@
 		inset: 0 auto 0 0;
 		display: flex;
 		flex-direction: column;
-		width: 500px;
 	}
 
 	h1 {
@@ -140,9 +155,8 @@
 
 	.lanes {
 		position: absolute;
-		inset: 0 0 auto 500px;
+		inset: 0 0 auto;
 		display: flex;
-		height: 440px;
 	}
 
 	.lane {
@@ -160,14 +174,13 @@
 
 	.story {
 		position: absolute;
-		inset: 440px 0 0 500px;
+		inset: 0;
 		padding: 24px 56px 0 40px;
-		font-size: 20.5px;
 		line-height: 1.42;
 	}
 
 	.story p {
-		margin-bottom: 13px;
+		margin-bottom: 0.63em;
 	}
 
 	.story em {

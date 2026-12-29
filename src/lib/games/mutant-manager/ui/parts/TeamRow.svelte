@@ -131,20 +131,20 @@
 	}
 
 	.line > :global(.record) {
-		left: 830px;
+		left: calc(830px + var(--wider) / 2);
 		font-size: 28px;
 		font-weight: 900;
 	}
 
 	.line > :global(.second),
 	.line > :global(.third) {
-		left: 930px;
+		left: calc(930px + var(--wider) / 2);
 		font-size: 24px;
 		font-weight: 600;
 	}
 
 	.line > :global(.third) {
-		left: 1020px;
+		left: calc(1020px + var(--wider) / 2);
 	}
 
 	.line > :global(.end) {

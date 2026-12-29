@@ -13,7 +13,7 @@
 		position: absolute;
 		left: 0;
 		z-index: 7;
-		width: 772px;
+		width: var(--field);
 		padding: 20px 28px;
 		background: var(--paper);
 		color: #1b2327;

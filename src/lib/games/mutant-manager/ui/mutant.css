@@ -1,5 +1,6 @@
-/* What every screen of Mutant Manager shares. The screens are laid out on a stage of 1440 by 810 pixels that is scaled
-   to fit the window (Stage.svelte), so sizes here and in the components are in pixels of that stage. */
+/* What every screen of Mutant Manager shares. The screens are laid out on a stage of 1440 by 810 pixels, or a bit
+   wider or taller, that is scaled to fit the window (Stage.svelte), so sizes here and in the components are in pixels
+   of that stage. Its size is in --width and --height, and what it has over 1440 and 810 in --wider and --taller. */
 
 /* Sriracha by Cadson Demak (SIL Open Font License 1.1), with the slant reduced by 10 degrees. */
 @font-face {

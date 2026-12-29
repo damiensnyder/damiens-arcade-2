@@ -72,7 +72,6 @@
 		scene={match.stadium}
 		{look}
 		{view}
-		height={810}
 		cursor={adjusting ? 'pointer' : 'default'}
 		onpress={(at) => {
 			if (adjusting) editor!.press(at);
@@ -133,7 +132,7 @@
 
 	.panel {
 		position: absolute;
-		inset: 0 0 0 772px;
+		inset: 0 0 0 var(--field);
 		display: flex;
 		flex-direction: column;
 		padding: 8px 22px 20px;

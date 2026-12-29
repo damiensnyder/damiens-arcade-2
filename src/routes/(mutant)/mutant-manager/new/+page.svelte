@@ -33,7 +33,7 @@
 	{size}
 	current={city}
 	top={64}
-	height={634}
+	bottom={112}
 	onteam={(team, id) => {
 		city = team;
 		league = id;

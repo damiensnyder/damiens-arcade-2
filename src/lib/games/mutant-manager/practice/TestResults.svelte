@@ -1,12 +1,14 @@
 <!-- How a play did in a hundred snaps. -->
 <script lang="ts">
 	import type { Tested } from '../worker/protocol.js';
+	import { useStage } from '../ui/stage.svelte.js';
 	import { number } from '../ui/text.js';
 
 	let { results, yardsToGo }: { results: readonly Tested[]; yardsToGo: number } = $props();
 
 	const LOWEST = -10;
-	const HEIGHT = 190;
+	const stage = useStage();
+	const tallest = $derived(190 + stage.taller);
 
 	const isTurnover = ({ outcome }: Tested) => outcome === 'interception' || outcome === 'fumble';
 	const isTouchdown = ({ outcome }: Tested) => outcome === 'td';
@@ -27,7 +29,7 @@
 		return list;
 	});
 	const most = $derived(Math.max(touchdowns, 1, ...bars.map((b) => b.count)));
-	const height = (count: number) => (count ? Math.max(3, (count / most) * HEIGHT) : 0);
+	const height = (count: number) => (count ? Math.max(3, (count / most) * tallest) : 0);
 
 	const share = (is: (r: Tested) => boolean) =>
 		Math.round((results.filter(is).length / results.length) * 100) + '%';
@@ -88,7 +90,7 @@
 	}
 
 	.bars {
-		height: 196px;
+		height: calc(196px + var(--taller));
 		border-bottom: 2px solid #51636f;
 	}
 

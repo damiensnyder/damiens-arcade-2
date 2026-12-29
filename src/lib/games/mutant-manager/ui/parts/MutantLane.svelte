@@ -3,16 +3,20 @@
 	import type { Mutant } from '../../parts.js';
 	import { clothesOf, laneOf } from '../colors.js';
 	import Figure from '../Figure.svelte';
+	import { useStage } from '../stage.svelte.js';
 
 	interface Props {
 		team: string;
 		mutants: readonly Mutant[];
+		/** What's above it on the stage, and below. */
 		top: number;
-		height: number;
+		bottom: number;
 	}
-	let { team, mutants, top, height }: Props = $props();
+	let { team, mutants, top, bottom }: Props = $props();
 
-	const width = $derived(1440 / mutants.length);
+	const stage = useStage();
+	const height = $derived(stage.height - top - bottom);
+	const width = $derived(stage.width / mutants.length);
 	const tall = $derived(Math.min((width * 1.6) / 0.618, height - 30));
 </script>
 

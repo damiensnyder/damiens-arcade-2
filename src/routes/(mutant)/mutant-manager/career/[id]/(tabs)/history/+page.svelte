@@ -22,6 +22,7 @@
 	import TeamRow from '$lib/games/mutant-manager/ui/parts/TeamRow.svelte';
 	import TeamTag from '$lib/games/mutant-manager/ui/parts/TeamTag.svelte';
 	import TeamWall from '$lib/games/mutant-manager/ui/parts/TeamWall.svelte';
+	import { useStage } from '$lib/games/mutant-manager/ui/stage.svelte.js';
 	import { ordinal, score } from '$lib/games/mutant-manager/ui/text.js';
 
 	const career = $derived(game.career!);
@@ -46,9 +47,10 @@
 		})
 	);
 
+	const stage = useStage();
 	let picking = $state(false);
 	let open = $state<number | null>(null);
-	const big = $derived(Math.min(430, 690 - Math.min(rows.length - 1, 6) * 44));
+	const big = $derived(Math.min(430, stage.height - 120 - Math.min(rows.length - 1, 6) * 44));
 
 	function pick(what: 'league' | 'team', value: string) {
 		picking = false;
@@ -91,7 +93,6 @@
 		size={career.size}
 		members={career.members}
 		top={120}
-		height={690}
 		onteam={(t) => pick('team', t)}
 		onleague={(id) => pick('league', id)}
 	/>

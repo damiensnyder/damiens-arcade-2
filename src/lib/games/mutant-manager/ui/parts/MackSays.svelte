@@ -3,23 +3,24 @@
 	import type { Snippet } from 'svelte';
 
 	interface Props {
-		top: number;
+		/** From the bottom of the stage. */
+		bottom?: number;
 		height: number;
 		/** Smaller letters, for when there's a lot to tell. */
 		long?: boolean;
 		children: Snippet;
 	}
-	let { top, height, long = false, children }: Props = $props();
+	let { bottom = 120, height, long = false, children }: Props = $props();
 </script>
 
-<div class="mack" class:long style:top="{top}px" style:height="{height}px">
+<div class="mack" class:long style:bottom="{bottom}px" style:height="{height}px">
 	{@render children()}
 </div>
 
 <style>
 	.mack {
 		position: absolute;
-		inset: 0 0 auto;
+		inset: auto 0 0;
 		padding: 32px 70px;
 		background: var(--paper);
 		color: #1b2327;
