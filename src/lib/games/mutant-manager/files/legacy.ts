@@ -11,6 +11,7 @@ import { rawOf } from '../match/team.js';
 import { allGames } from '../career/rules.js';
 import { ownBook } from '../career/season.js';
 import type { Career, NewsItem, PlayedGame } from '../career/types.js';
+import type { SavedCareer } from '../career/upgrade.js';
 import { PARTS, TEAM_SIZES, type Mutant, type Part, type TeamSize } from '../parts.js';
 import { formationsSchema } from './schema.js';
 
@@ -119,7 +120,7 @@ type OldCareer = z.infer<ReturnType<typeof oldCareer>>;
 const PHASES = { season: 'season', po: 'playoffs', cup: 'cup', end: 'over', new: 'new' } as const;
 
 /** Reads one, or throws. The plays for its number of players have to be loaded. */
-export async function convertOldCareer(file: unknown): Promise<Career> {
+export async function convertOldCareer(file: unknown): Promise<SavedCareer> {
 	const { n: size, id } = z.object({ n: z.number(), id: z.string() }).parse(file) as {
 		n: TeamSize;
 		id: string;
@@ -131,7 +132,7 @@ export async function convertOldCareer(file: unknown): Promise<Career> {
 	const { default: oldRoutes } = await import('../data/old-routes.json');
 
 	const members = Object.fromEntries(LEAGUE_IDS.map((k) => [k, S.at[k]])) as Career['members'];
-	const career: Career = {
+	const career: SavedCareer = {
 		id,
 		name: S.nm?.trim() || null,
 		openedAt: Date.now(),
@@ -191,7 +192,8 @@ export async function convertOldCareer(file: unknown): Promise<Career> {
 	// how good a team is used to be worked out only once something asked for it
 	for (const t of LEAGUE_IDS.flatMap((k) => members[k]))
 		career.form[t] ??= 0.45 + randomFrom(hash(t + S.seed))() * 0.55;
-	return { ...career, ...gamesFrom(career, S, oldRoutes as unknown as OldRoutes) };
+	const whole: Career = { ...career, evenFrom: S.yr + 1, recent: '', accounts: [] };
+	return { ...career, ...gamesFrom(whole, S, oldRoutes as unknown as OldRoutes) };
 }
 
 function mutantFrom(old: Record<string, unknown>): Mutant {

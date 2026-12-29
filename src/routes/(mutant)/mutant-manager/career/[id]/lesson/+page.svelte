@@ -2,7 +2,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { payOf } from '$lib/games/mutant-manager/career/rules.js';
+	import { payOf } from '$lib/games/mutant-manager/career/finances.js';
 	import { careerCap, gamesOf, ownBook } from '$lib/games/mutant-manager/career/season.js';
 	import { Lesson } from '$lib/games/mutant-manager/match/match.svelte.js';
 	import MatchScreen from '$lib/games/mutant-manager/match/MatchScreen.svelte';

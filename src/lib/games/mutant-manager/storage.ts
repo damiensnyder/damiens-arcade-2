@@ -3,6 +3,7 @@
 
 import type { TeamSize } from './parts.js';
 import type { Career, Phase } from './career/types.js';
+import { upgradeCareer, type SavedCareer } from './career/upgrade.js';
 import type { SavedPlaybook } from './plays/playbooks.js';
 import type { LeagueId } from './teams/leagues.js';
 import type { Mutant } from './parts.js';
@@ -87,8 +88,12 @@ export async function listCareers(): Promise<CareerEntry[]> {
 	return entries!.sort((a, b) => b.openedAt - a.openedAt);
 }
 
-export const loadCareer = (id: string) =>
-	transact<Career | undefined>(['careers'], 'readonly', (store) => store('careers').get(id));
+export async function loadCareer(id: string): Promise<Career | undefined> {
+	const saved = await transact<SavedCareer | undefined>(['careers'], 'readonly', (store) =>
+		store('careers').get(id)
+	);
+	return saved && upgradeCareer(saved);
+}
 
 /** Rejects when the browser has no room left. */
 export async function saveCareer(career: Career, entry: CareerEntry): Promise<void> {

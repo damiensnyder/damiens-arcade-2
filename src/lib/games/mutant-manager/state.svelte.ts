@@ -8,10 +8,10 @@ import {
 	gamesNow,
 	newSeason,
 	startSeason,
-	swapPart,
 	type KeyedFixture,
 	type NewCareer
 } from './career/rules.js';
+import { swapPart } from './career/finances.js';
 import { recordGame, teamFor } from './career/games.js';
 import { seasonOf, standings } from './career/season.js';
 import type { Career } from './career/types.js';

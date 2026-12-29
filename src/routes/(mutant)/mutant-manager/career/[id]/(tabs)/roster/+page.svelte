@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { payOf, swapProblem } from '$lib/games/mutant-manager/career/rules.js';
+	import { payOf, swapProblem } from '$lib/games/mutant-manager/career/finances.js';
 	import { leagueOf, squadOf, tierOf } from '$lib/games/mutant-manager/career/season.js';
 	import { money, payroll } from '$lib/games/mutant-manager/parts.js';
 	import { game } from '$lib/games/mutant-manager/state.svelte.js';

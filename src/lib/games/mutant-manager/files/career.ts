@@ -9,6 +9,7 @@ import { parsePlay } from '../sim/play.js';
 import { ALL_TEAMS, LEAGUES, LEAGUE_IDS, type LeagueId } from '../teams/leagues.js';
 import { unpackTape } from '../career/games.js';
 import { allGames, gameNow, gamesNow, newId } from '../career/rules.js';
+import { upgradeCareer, type SavedCareer } from '../career/upgrade.js';
 import { fromPast, seasonOf, squadOf, standings } from '../career/season.js';
 import { seasonTotals } from '../career/stats.js';
 import type { Career } from '../career/types.js';
@@ -16,7 +17,7 @@ import { convertOldCareer } from './legacy.js';
 import { FileError, MESSAGES, openFile, playbookFile, readBook } from './playbook.js';
 import { formationsSchema, label } from './schema.js';
 
-const VERSION = 2;
+const VERSION = 3;
 export const MAX_NAME = 24;
 
 /** A playbook that goes along with a career, because its team uses it. The game's own are only named. */
@@ -85,11 +86,29 @@ function careerSchema(size: TeamSize) {
 		phase: z.enum(['new', 'season', 'playoffs', 'cup', 'over']),
 		week: whole,
 		bank: number,
+		accounts: z
+			.array(
+				z.object({
+					key: z.string().regex(/^(start|end|\d{1,2}|[pc]\d)$/),
+					league: number,
+					game: number,
+					service: number,
+					prize: number,
+					funds: number
+				})
+			)
+			.max(100)
+			.optional(),
+		recent: z
+			.string()
+			.regex(/^[01]{0,10}$/)
+			.optional(),
 		mutants: z.array(mutant).length(size),
 		startingBrains: z.array(level).length(size),
 		members: everyLeague(z.array(team).min(4).max(60)),
 		homes: z.record(league),
 		form: z.record(number),
+		evenFrom: whole.optional(),
 		order: z.array(team).min(4).max(60),
 		games: z.record(played),
 		plays: z.object({ O: plays, D: plays }),
@@ -173,7 +192,8 @@ function works(career: Career): boolean {
 		for (const s of unpackTape(tape))
 			if (!career.plays.O[s.play] || !career.plays.D[s.defense]) return false;
 	for (const g of allGames(career)) if (!career.games[g.key] && phase === 'season') return false;
-	for (const season of career.past) for (const id of LEAGUE_IDS) standings(fromPast(season, id));
+	for (const season of career.past)
+		for (const id of LEAGUE_IDS) standings(fromPast(career, season, id));
 	const playing = phase === 'season' || phase === 'playoffs' || phase === 'cup';
 	return (!playing || gamesNow(career).length > 0) && (phase !== 'over' || !!career.summary);
 }
@@ -221,7 +241,7 @@ export async function importCareer(
 	let career: Career;
 	try {
 		const converted = v === 1 ? await convertOldCareer(save) : save;
-		career = careerSchema(size).parse(converted) as Career;
+		career = upgradeCareer(careerSchema(size).parse(converted) as SavedCareer);
 		if (!works(career)) throw damaged;
 	} catch {
 		throw damaged;

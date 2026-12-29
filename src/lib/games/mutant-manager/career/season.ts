@@ -81,10 +81,24 @@ export function ownBook(career: Career, team: string): Book {
 
 // ---------- schedules
 
-/** Everyone plays everyone once. With an odd number of teams, one has the week off. */
+/**
+ * Everyone plays everyone once, home one week and away the next as far as that goes, so nobody has more than one more game
+ * at home than away. With an odd number of teams, one has the week off.
+ */
 export function roundRobin(teams: readonly string[]): Fixture[][] {
-	const t: (string | null)[] = [...teams];
-	if (t.length % 2) t.push(null);
+	// they move around the first one, which is the week off if there is one
+	return pairUp(teams.length % 2 ? [null, ...teams] : teams, (week, i) => (i || week) % 2 === 1);
+}
+
+/** As it was at first, with some teams hardly ever at home. Seasons played that way are filed in its order. */
+const unevenRoundRobin = (teams: readonly string[]): Fixture[][] =>
+	pairUp(teams.length % 2 ? [...teams, null] : teams, (week, i) => (week + i) % 2 === 1);
+
+function pairUp(
+	teams: readonly (string | null)[],
+	atHome: (week: number, i: number) => boolean
+): Fixture[][] {
+	const t = [...teams];
 	const n = t.length;
 	const weeks: Fixture[][] = [];
 	for (let week = 0; week < n - 1; week++) {
@@ -92,13 +106,16 @@ export function roundRobin(teams: readonly string[]): Fixture[][] {
 		for (let i = 0; i < n / 2; i++) {
 			const a = t[i];
 			const b = t[n - 1 - i];
-			if (a && b) games.push((week + i) % 2 ? { home: a, away: b } : { home: b, away: a });
+			if (a && b) games.push(atHome(week, i) ? { home: a, away: b } : { home: b, away: a });
 		}
 		weeks.push(games);
 		t.splice(1, 0, t.pop()!);
 	}
 	return weeks;
 }
+
+const scheduleFor = ({ evenFrom }: Career, year: number, teams: readonly string[]) =>
+	(year < evenFrom ? unevenRoundRobin : roundRobin)(teams);
 
 function orderOf(career: Career, id: LeagueId): string[] {
 	const { seed, year, members } = career;
@@ -108,7 +125,8 @@ function orderOf(career: Career, id: LeagueId): string[] {
 /** A season never opens with the player's week off. */
 export function orderForPlayer(career: Career): string[] {
 	const t = orderOf(career, career.league);
-	if (t.length % 2 && t[0] === career.city) [t[0], t[1]] = [t[1], t[0]];
+	const last = t.length - 1;
+	if (t.length % 2 && t[last] === career.city) [t[last - 1], t[last]] = [t[last], t[last - 1]];
 	return t;
 }
 
@@ -248,7 +266,7 @@ function settle(career: Career, id: LeagueId): Season {
 		return score;
 	};
 	const teams = orderOf(career, id);
-	const schedule = roundRobin(teams);
+	const schedule = scheduleFor(career, year, teams);
 	const scores: Season['scores'] = {};
 	schedule.forEach((games, week) =>
 		games.forEach((g, i) => {
@@ -276,11 +294,11 @@ function settle(career: Career, id: LeagueId): Season {
 
 export function seasonOf(career: Career, id: LeagueId = career.league): Season {
 	if (id !== career.league) return once(career, 'season ' + id, () => settle(career, id));
-	const { order, games, playoffs, champion, runnerUp } = career;
+	const { order, year, games, playoffs, champion, runnerUp } = career;
 	return {
 		league: id,
 		teams: order,
-		schedule: once(career, 'schedule ' + order.join(), () => roundRobin(order)),
+		schedule: once(career, 'schedule ' + order.join(), () => scheduleFor(career, year, order)),
 		scores: Object.fromEntries(Object.entries(games).map(([key, g]) => [key, g.score])),
 		playoffs,
 		champion,
@@ -306,9 +324,9 @@ export function toPast(season: Season): PastLeague {
 	};
 }
 
-export function fromPast(past: PastSeason, id: LeagueId): Season {
+export function fromPast(career: Career, past: PastSeason, id: LeagueId): Season {
 	const { teams, results, champion, runnerUp } = past.leagues[id];
-	const schedule = roundRobin(teams);
+	const schedule = scheduleFor(career, past.year, teams);
 	const keys = keysOf(schedule);
 	const scores: Season['scores'] = {};
 	results.split(',').forEach((score, i) => {

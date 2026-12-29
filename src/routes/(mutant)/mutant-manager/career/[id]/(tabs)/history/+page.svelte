@@ -42,7 +42,7 @@
 				? LEAGUE_IDS.find((id) => past.leagues[id].teams.includes(team))
 				: (askedLeague as LeagueId);
 			if (!id) return [];
-			const season = fromPast(past, id);
+			const season = fromPast(career, past, id);
 			return { past, id, season, table: standings(season) };
 		})
 	);

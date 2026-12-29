@@ -6,7 +6,6 @@
 		PART_NAMES,
 		PART_USES,
 		PRICES,
-		cents,
 		costOf,
 		money,
 		swapCost,
@@ -269,13 +268,13 @@
 					onclick={() => edit.swap(man, popup.part, level + 1)}
 				>
 					<span>Upgrade: {money(swapCost(level, level + 1))}</span>
-					<b>{popup.problem ?? `+${money(cents(PRICES[level + 1] - PRICES[level]))} service`}</b>
+					<b>{popup.problem ?? `+${money(PRICES[level + 1] - PRICES[level])} service`}</b>
 				</button>
 			{/if}
 			{#if edit && level > 1}
 				<button onclick={() => edit.swap(man, popup.part, level - 1)}>
 					<span>Downgrade: recoup {money(-swapCost(level, level - 1))}</span>
-					<b>−{money(cents(PRICES[level] - PRICES[level - 1]))} service</b>
+					<b>−{money(PRICES[level] - PRICES[level - 1])} service</b>
 				</button>
 			{/if}
 		</div>
