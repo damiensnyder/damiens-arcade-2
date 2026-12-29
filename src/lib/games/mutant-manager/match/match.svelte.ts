@@ -6,7 +6,7 @@ import { inkKeyOf, paintEditor } from '../editor/ink.js';
 import { paintPlay, type Pen } from '../field/ink.js';
 import { Stadium } from '../field/stadium.js';
 import type { TeamSize } from '../parts.js';
-import { mirror, type Formation, type PlayModel, type Side } from '../plays/model.js';
+import { idsOf, mirror, type Formation, type PlayModel, type Side } from '../plays/model.js';
 import { linesOf } from '../plays/routes.js';
 import {
 	AWAY,
@@ -18,14 +18,16 @@ import {
 	pickWeighted,
 	recordSnap,
 	type GameState,
+	USUAL,
 	type Pair,
+	type Rules,
 	type SnapSummary,
 	type TapedSnap,
 	type Team
 } from '../sim/game.js';
 import type { Met } from '../sim/coordinator.js';
 import { logSnap, type Drive } from '../sim/log.js';
-import type { RawPlay } from '../sim/play.js';
+import type { PlayerId, RawPlay } from '../sim/play.js';
 import type { SnapResult } from '../sim/result.js';
 import { ask } from '../worker/client.svelte.js';
 import type { SnapQuestion } from '../worker/protocol.js';
@@ -54,6 +56,7 @@ export interface MatchOptions {
 	/** The player's. */
 	mine: Team;
 	playClock: () => boolean;
+	rules?: () => Rules;
 	onfinish?: (match: Match) => void;
 }
 
@@ -78,6 +81,8 @@ export class Match {
 	play = $state<number | null>(null);
 	/** The play that's pointed at. */
 	hover = $state<number | null>(null);
+	/** The player's defense runs the other way round. */
+	flipped = $state(false);
 	offensePlay = $state.raw<PlayModel | null>(null);
 	defensePlay = $state.raw<PlayModel | null>(null);
 	/** For changes at the line. */
@@ -125,7 +130,7 @@ export class Match {
 		this.size = size;
 		this.teams = teams;
 		this.mine = mine;
-		this.data = newGame(size);
+		this.data = newGame(size, this.rules);
 		this.stadium = new Stadium(size);
 		this.stadium.ontick = (seconds) => this.tick(seconds);
 		this.stadium.onink = (pen) => this.paint(pen);
@@ -173,6 +178,9 @@ export class Match {
 	get clockRuns(): boolean {
 		return this.options.playClock();
 	}
+	private get rules(): Rules {
+		return this.options.rules?.() ?? USUAL;
+	}
 	get title(): string {
 		return this.result ?? downText(this);
 	}
@@ -194,6 +202,7 @@ export class Match {
 		this.down = data.down;
 		this.yardsToGo = data.yardsToGo;
 		this.form = this.play = this.hover = null;
+		this.flipped = false;
 		this.offensePlay = this.defensePlay = null;
 		this.result = this.editor = this.scorer = null;
 		this.call = this.snapped = this.summary = null;
@@ -229,7 +238,21 @@ export class Match {
 		if (this.phase !== 'pick' || this.coached || this.finishing) return;
 		if (!picked || !this.canRun(picked)) return;
 		this.play = play;
-		this.take(picked.m);
+		this.take(this.flipped ? mirror(picked.m) : picked.m);
+	}
+
+	get canFlip(): boolean {
+		return !this.attacking && !this.coached && !this.finishing && this.phase !== 'final';
+	}
+	/** Turns the player's defense around, before it's picked or at the line. */
+	flip(): void {
+		if (!this.canFlip || !['theirs', 'pick', 'line'].includes(this.phase)) return;
+		this.flipped = !this.flipped;
+		const { editor } = this;
+		if (this.phase !== 'line' || !editor) return;
+		this.defensePlay = mirror(this.defensePlay!);
+		this.openEditor(mirror(editor.host.called!), editor.man);
+		this.arrange();
 	}
 
 	/** The player's team runs this. */
@@ -344,8 +367,12 @@ export class Match {
 	private lineUp(): void {
 		this.to('line');
 		this.stadium.set = true;
+		this.openEditor((this.attacking ? this.offensePlay : this.defensePlay)!);
+	}
+
+	/** For changes to what was called. */
+	private openEditor(called: PlayModel, man: PlayerId | null = null): void {
 		const match = this;
-		const called = (this.attacking ? this.offensePlay : this.defensePlay)!;
 		const host: EditorHost = {
 			called,
 			team: 0,
@@ -368,9 +395,7 @@ export class Match {
 			}
 		};
 		const editor = new Editor(host);
-		const first = (Object.keys(called.players) as `p${number}`[]).find((id) =>
-			editor.changesFor(id)
-		);
+		const first = man ?? idsOf(called).find((id) => editor.changesFor(id));
 		if (first) editor.pick(first);
 		this.editor = editor;
 	}
@@ -423,6 +448,7 @@ export class Match {
 	private whistle(): void {
 		const { data, offense } = this;
 		const { result, taped } = this.snapped!;
+		data.rules = this.rules;
 		const before = { ...data };
 		const summary = recordSnap(data, result, taped, this.call?.called ?? null);
 		this.summary = summary;
@@ -526,7 +552,7 @@ export class Match {
 				const cards = teams.map(cardOf) as Pair<TeamCard>;
 				const { game, log } = await ask(
 					'game',
-					{ size, cards, from: { game: { ...data, tape: [] }, log: this.log } },
+					{ size, cards, rules: this.rules, from: { game: { ...data, tape: [] }, log: this.log } },
 					({ score }) => (this.score = score)
 				).answer;
 				const tape = game.tape.map((s) => ({

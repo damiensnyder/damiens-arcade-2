@@ -4,6 +4,7 @@
 //   Each team gets nine drives of four downs, starting 30 yards out. The visitors have the ball first.
 //   A man's first touchdown is worth 1, his second 2, and so on. A safety is worth 1 to the defense.
 //   It ends early once a team is nine ahead after an even number of drives, and goes on while it's tied after nine.
+//   Without the mercy rule, whoever is behind after nine drives goes on for as long as they score.
 
 import type { Levels, TeamSize } from '../parts.js';
 import { addStat, addToBox, blankBox, whoCarried, type Box } from './box.js';
@@ -29,6 +30,12 @@ const LONGEST = 40;
 /** How far back a defense remembers. */
 const MEMORY = 60;
 
+/** What can differ from one game to the next. */
+export interface Rules {
+	mercyRule: boolean;
+}
+export const USUAL: Rules = { mercyRule: true };
+
 export interface TapedSnap {
 	offense: Team;
 	/** Numbers of the two plays, from wherever the game got them. */
@@ -42,6 +49,7 @@ export interface TapedSnap {
 
 export interface GameState {
 	size: TeamSize;
+	rules: Rules;
 	score: Pair<number>;
 	touchdowns: Pair<number[]>;
 	box: Pair<Box>;
@@ -58,10 +66,11 @@ export interface GameState {
 	tape: TapedSnap[];
 }
 
-export function newGame(size: TeamSize): GameState {
+export function newGame(size: TeamSize, rules = USUAL): GameState {
 	const pair = <T>(make: () => T): Pair<T> => [make(), make()];
 	return {
 		size,
+		rules,
 		score: [0, 0],
 		touchdowns: pair(() => Array<number>(size).fill(0)),
 		box: pair(() => blankBox(size)),
@@ -90,6 +99,18 @@ export interface SnapSummary {
 	/** For the offense. -1 is a safety. */
 	points: number;
 	driveOver: boolean;
+}
+
+/** Without the mercy rule: whether the team that's behind has had nine drives, and as many as the others, and just failed. */
+function isBeaten({ score, drives }: Pick<GameState, 'score' | 'drives'>): boolean {
+	if (score[HOME] === score[AWAY]) return false;
+	const behind = score[HOME] < score[AWAY] ? HOME : AWAY;
+	const theirs = drives[behind];
+	return (
+		theirs.length >= DRIVES &&
+		theirs.length >= drives[other(behind)].length &&
+		theirs[theirs.length - 1] <= 0
+	);
 }
 
 /** Counts a snap. The game moves on to the next down, the next drive or the end. */
@@ -134,9 +155,12 @@ export function recordSnap(
 	}
 	game.drives[offense].push(points);
 	const lead = Math.abs(game.score[HOME] - game.score[AWAY]);
-	if (offense === HOME) {
-		if (!lead && game.drive >= LONGEST * 2) game.score[Math.random() < 0.5 ? HOME : AWAY]++;
-		if (lead >= MERCY || (game.drive >= DRIVES * 2 && lead) || game.drive >= LONGEST * 2)
+	const { mercyRule } = game.rules;
+	if (!mercyRule && isBeaten(game)) game.over = true;
+	else if (offense === HOME) {
+		const last = game.drive >= LONGEST * 2;
+		if (!lead && last) game.score[Math.random() < 0.5 ? HOME : AWAY]++;
+		if (last || (mercyRule && (lead >= MERCY || (game.drive >= DRIVES * 2 && lead))))
 			game.over = true;
 	}
 	if (!game.over) {

@@ -12,9 +12,12 @@
 		editor: Editor;
 		mutants: readonly Mutant[];
 		kit: Kit;
+		flipped?: boolean;
+		/** On defense. */
+		onflip?: () => void;
 		onready: () => void;
 	}
-	let { editor, mutants, kit, onready }: Props = $props();
+	let { editor, mutants, kit, flipped = false, onflip, onready }: Props = $props();
 
 	const idOf = (man: number) => `p${man + 1}` as PlayerId;
 	const { man, me } = $derived(editor);
@@ -22,7 +25,12 @@
 	const all = $derived(man ? editor.changesFor(man) : 0);
 </script>
 
-<h2>Pre-snap adjustments</h2>
+<header>
+	<h2>Pre-snap adjustments</h2>
+	{#if onflip}
+		<button class="flip" aria-pressed={flipped} onclick={onflip}>Flip play</button>
+	{/if}
+</header>
 {#if editor.canChange}
 	<JerseyRow
 		{mutants}
@@ -48,12 +56,34 @@
 <button class="ready" onclick={onready}>Ready</button>
 
 <style>
-	h2 {
+	header {
+		display: flex;
 		flex: none;
+		align-items: center;
+		justify-content: space-between;
 		height: 42px;
 		margin: 6px 0 8px 4px;
+	}
+
+	h2 {
 		font-size: 26px;
-		line-height: 42px;
+	}
+
+	.flip {
+		height: 36px;
+		padding: 0 14px;
+		border-radius: 7px;
+		background: #3a4a56;
+		font-size: 20px;
+	}
+
+	.flip:hover {
+		background: #4a5c69;
+	}
+
+	.flip[aria-pressed='true'] {
+		background: var(--yellow);
+		color: var(--slate);
 	}
 
 	.script {

@@ -3,6 +3,7 @@
 	import { squadOf } from '../../career/season.js';
 	import type { Career, Fixture, PlayedGame } from '../../career/types.js';
 	import { statOf, type Stat } from '../../sim/box.js';
+	import { DRIVES } from '../../sim/game.js';
 	import { number } from '../text.js';
 	import TeamTag from './TeamTag.svelte';
 
@@ -19,7 +20,14 @@
 		{ team: fixture.away, i: 1 },
 		{ team: fixture.home, i: 0 }
 	]);
-	const drives = $derived(Math.max(9, ...played.drives.map((d) => d.length)));
+	const longest = $derived(Math.max(...played.drives.map((d) => d.length)));
+	/** What a team scored on a drive, or an S for a safety. Whatever came after the ninth goes with it. */
+	function pointsIn(i: number, drive: number): string {
+		const list = played.drives[i].slice(drive, drive < DRIVES - 1 ? drive + 1 : undefined);
+		if (!list.length) return '';
+		const points = list.reduce((sum, p) => sum + Math.max(0, p), 0);
+		return points || !list.includes(-1) ? String(points) : 'S';
+	}
 
 	const LINES: { by: Stat; text: (v: (stat: Stat) => string) => string }[] = [
 		{
@@ -49,7 +57,9 @@
 		<thead>
 			<tr>
 				<td></td>
-				{#each { length: drives }, i}<td>{i + 1}</td>{/each}
+				{#each { length: DRIVES }, i}
+					<td>{i + 1}{i === DRIVES - 1 && longest > DRIVES ? '+' : ''}</td>
+				{/each}
 				<td></td>
 			</tr>
 		</thead>
@@ -57,9 +67,9 @@
 			{#each sides as { team, i } (team)}
 				<tr>
 					<th scope="row"><TeamTag {team} width={16} height={22} /> {team}</th>
-					{#each { length: drives }, d}
-						{@const points = played.drives[i][d]}
-						<td class:points={points > 0}>{points < 0 ? 'S' : (points ?? '')}</td>
+					{#each { length: DRIVES }, d}
+						{@const points = pointsIn(i, d)}
+						<td class:points={+points > 0}>{points}</td>
 					{/each}
 					<td class="total">{played.score[i]}</td>
 				</tr>

@@ -156,7 +156,7 @@
 				<PlayCard
 					name={f.name}
 					picture={f.plays.length
-						? { side, play: f.plays[0].m, offense, bare: side === 'O' }
+						? { side, play: practice.facing(side, f.plays[0].m), offense, bare: side === 'O' }
 						: null}
 					tag={hard ? `${hard} too hard` : null}
 					picked={(how[side] === 'pick' || how[side] === 'formation') &&
@@ -175,7 +175,7 @@
 			{#each plays as p, i (i)}
 				<PlayCard
 					name={p.name}
-					picture={{ side, play: p.m, offense }}
+					picture={{ side, play: practice.facing(side, p.m), offense }}
 					tag={!practice.canRun(side, p) && 'Too hard'}
 					onclick={() => practice.openPlay(i)}
 				/>

@@ -123,10 +123,12 @@ export interface Settings {
 	field: FieldView;
 	/** Whether plays have to be picked before the clock runs out. */
 	playClock: boolean;
+	/** Whether a game ends early once a team is far enough ahead. */
+	mercyRule: boolean;
 }
 
 const SETTINGS = 'mutant-manager-settings';
-const DEFAULTS: Settings = { field: '3d', playClock: false };
+const DEFAULTS: Settings = { field: '3d', playClock: false, mercyRule: true };
 
 export function loadSettings(): Settings {
 	try {
