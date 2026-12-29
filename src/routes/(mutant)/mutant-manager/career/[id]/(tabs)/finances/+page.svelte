@@ -14,6 +14,7 @@
 	import { game } from '$lib/games/mutant-manager/state.svelte.js';
 	import { inLeague } from '$lib/games/mutant-manager/teams/leagues.js';
 	import CapMeter from '$lib/games/mutant-manager/ui/parts/CapMeter.svelte';
+	import { useStage } from '$lib/games/mutant-manager/ui/stage.svelte.js';
 	import { score } from '$lib/games/mutant-manager/ui/text.js';
 
 	interface Row extends Omit<Account, 'funds'> {
@@ -23,6 +24,7 @@
 		funds: number | null;
 	}
 
+	const stage = useStage();
 	const career = $derived(game.career!);
 	const parts = $derived(partsBought(career));
 
@@ -73,7 +75,7 @@
 	});
 
 	const sum = (of: (row: Row) => number) => rows.reduce((total, row) => total + of(row), 0);
-	const height = $derived(Math.min(50, 640 / (rows.length + (next ? 2 : 1))));
+	const height = $derived(Math.min(54, (stage.height - 170) / (rows.length + (next ? 2 : 1))));
 
 	const signed = (v: number) => (v ? (v > 0 ? '+' : '') + money(v) : '');
 </script>
