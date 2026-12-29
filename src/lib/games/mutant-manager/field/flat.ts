@@ -6,6 +6,7 @@ import { INK_LENGTH } from './ink.js';
 import { Ground, inkYards, type Renderer } from './renderer.js';
 import {
 	END_ZONE,
+	MAN_SCALE,
 	clamp,
 	halfWidth,
 	lerp,
@@ -180,7 +181,8 @@ export class FlatField implements Renderer {
 	}
 
 	private dot(x: number, y: number, m: FieldMan, kit: Kit, hasBall: boolean, time: number): void {
-		const { c, yard: s } = this;
+		const { c } = this;
+		const s = this.yard * MAN_SCALE;
 		const r = 0.88 * s;
 		const color = kit.jersey;
 		const pale = Math.abs(brightness(color) - brightness(GRASS)) < 0.12;
@@ -214,7 +216,7 @@ export class FlatField implements Renderer {
 		facing: number
 	): void {
 		const { c } = this;
-		const S = this.yard * 1.2;
+		const S = this.yard * 1.2 * MAN_SCALE;
 		const levels = this.look!.teams[m.team].men[m.index];
 		/** A little more or less than usual. */
 		const more = (level: number) => (2 + (level - 1) * 0.46 - 3.4) * 0.055;

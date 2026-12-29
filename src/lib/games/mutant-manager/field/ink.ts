@@ -3,7 +3,7 @@
 import type { TeamSize } from '../parts.js';
 import type { Area, Open, Spot } from '../plays/model.js';
 import type { Lines } from '../plays/routes.js';
-import { END_ZONE, clamp, halfWidth } from './scene.js';
+import { END_ZONE, MAN_SCALE, clamp, halfWidth } from './scene.js';
 
 export const YELLOW = '#ffcf33';
 const INK = '#26323b';
@@ -106,7 +106,7 @@ export class Pen {
 	}
 
 	/** Around a man. */
-	ring = (at: Spot, width = 6) => this.circle(at, 31, width);
+	ring = (at: Spot, width = 6) => this.circle(at, 34 * MAN_SCALE, width);
 
 	/** Something to take hold of. */
 	knob(at: Spot): void {

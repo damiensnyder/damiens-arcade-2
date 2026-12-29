@@ -9,6 +9,8 @@ import type { Pen } from './ink.js';
 
 export const FIELD_LENGTH = 40;
 export const END_ZONE = 8;
+/** How large everybody is drawn. The simulator has its own idea of how much room a man takes. */
+export const MAN_SCALE = 0.9;
 
 export interface FieldMan {
 	/** 0 for the team on the left of the scoreboard. */
