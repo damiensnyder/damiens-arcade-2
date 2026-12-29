@@ -20,6 +20,7 @@ import { cardOf, type MatchTeam, type TeamCard } from './match/team.js';
 import { loadPlays } from './data/index.js';
 import { importCareer } from './files/career.js';
 import type { Part, TeamSize } from './parts.js';
+import type { Side } from './plays/model.js';
 import { AWAY, HOME, type Pair } from './sim/game.js';
 import { shelfFor, type Shelf } from './shelf.svelte.js';
 import * as storage from './storage.js';
@@ -233,10 +234,18 @@ class MutantManager {
 		void this.work();
 	}
 
+	/** Picks the playbook for one side of the ball, or the team's own. */
+	useBook(side: Side, id: string | null) {
+		if (this.session?.match.begun) return;
+		this.session = null;
+		this.update((c) => ({ ...c, inUse: { ...c.inUse, [side]: id } }));
+	}
+
 	/** The player's own game, played by Mack while they wait. */
 	async simulateMine(): Promise<void> {
 		const mine = this.career && gameNow(this.career);
 		if (!mine || this.simulating) return;
+		this.session = null;
 		this.simulating = mine.key;
 		this.live[mine.key] = { score: [0, 0], drive: 0 };
 		try {

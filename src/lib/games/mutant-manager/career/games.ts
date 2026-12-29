@@ -10,18 +10,22 @@ import type { KeyedFixture } from './rules.js';
 import { ownBook, squadOf } from './season.js';
 import type { Career, PlayedGame } from './types.js';
 
-/**
- * The formations a team takes into a game. The player's come from the playbook picked in practice, as long as there is
- * something in it they can run.
- */
+/** Whether the player's team can run anything in a playbook on this side of the ball. */
+export const canUse = (career: Career, side: Side, book: Book) =>
+	book[side].some((f) => f.plays.some((p) => canRun(side, p, career.mutants)));
+
+/** The playbook picked for this side of the ball, or null for the team's own, which also stands in for a useless one. */
+export function bookInUse(career: Career, side: Side, shelf: readonly Playbook[]): Playbook | null {
+	const picked = shelf.find((b) => b.id === career.inUse[side]);
+	return picked && canUse(career, side, picked) ? picked : null;
+}
+
+/** The formations a team takes into a game. */
 export function gameBook(career: Career, team: string, shelf: readonly Playbook[]): Book {
 	const own = ownBook(career, team);
 	if (team !== career.city) return own;
-	const pick = (side: Side): Formation[] => {
-		const picked = shelf.find((b) => b.id === career.inUse[side])?.[side];
-		const runs = picked?.some((f) => f.plays.some((p) => canRun(side, p, career.mutants)));
-		return runs ? picked! : (career.book ?? own)[side];
-	};
+	const pick = (side: Side): Formation[] =>
+		(bookInUse(career, side, shelf) ?? career.book ?? own)[side];
 	return { O: pick('O'), D: pick('D') };
 }
 

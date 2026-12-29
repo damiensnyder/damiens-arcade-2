@@ -166,6 +166,10 @@ export class Match {
 	get coached(): boolean {
 		return this.lent === this.drive;
 	}
+	/** Whether the first snap has been taken. Until then the teams can still change. */
+	get begun(): boolean {
+		return this.log.length > 0 || this.phase === 'live';
+	}
 	get clockRuns(): boolean {
 		return this.options.playClock();
 	}

@@ -23,7 +23,7 @@ export const MAX_NAME = 24;
 type Along = { id: string; std: true } | { id: string; book: unknown };
 
 export function exportCareer(career: Career, shelf: readonly Playbook[]): string {
-	const used = [career.inUse.O, career.inUse.D, career.matchup?.book];
+	const used = [career.inUse.O, career.inUse.D, career.matchup?.squadBook];
 	const books = shelf
 		.filter((b) => used.includes(b.id))
 		.map((b): Along & { as?: string } =>
@@ -149,7 +149,7 @@ function careerSchema(size: TeamSize) {
 			.object({
 				side: z.enum(['O', 'D']),
 				squad: z.string().max(20),
-				book: z.string().nullable(),
+				squadBook: z.string().nullable().default(null),
 				tier: z.union([z.literal(0), z.literal(1), z.literal(2)])
 			})
 			.nullable(),
@@ -258,7 +258,7 @@ export async function importCareer(
 			openedAt: Date.now(),
 			name: name && freeName(name.slice(0, MAX_NAME - 3), names),
 			inUse: { O: here(inUse.O), D: here(inUse.D) },
-			matchup: matchup && { ...matchup, book: here(matchup.book) }
+			matchup: matchup && { ...matchup, squadBook: here(matchup.squadBook) }
 		},
 		books: added
 	};

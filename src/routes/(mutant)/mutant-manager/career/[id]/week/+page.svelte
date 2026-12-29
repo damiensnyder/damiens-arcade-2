@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { bookInUse, canUse } from '$lib/games/mutant-manager/career/games.js';
 	import { gameNow } from '$lib/games/mutant-manager/career/rules.js';
 	import { placeOf, squadOf } from '$lib/games/mutant-manager/career/season.js';
 	import { teamLeaders } from '$lib/games/mutant-manager/career/stats.js';
+	import { sideName } from '$lib/games/mutant-manager/data/index.js';
 	import { PARTS, PART_NAMES } from '$lib/games/mutant-manager/parts.js';
 	import { game } from '$lib/games/mutant-manager/state.svelte.js';
 	import Figure from '$lib/games/mutant-manager/ui/Figure.svelte';
@@ -11,20 +13,23 @@
 		colorsOf,
 		inkOn,
 		laneOf,
-		shadeFor,
 		teamStyle
 	} from '$lib/games/mutant-manager/ui/colors.js';
 	import LeaderList from '$lib/games/mutant-manager/ui/parts/LeaderList.svelte';
+	import LevelColumn from '$lib/games/mutant-manager/ui/parts/LevelColumn.svelte';
 	import TopBar from '$lib/games/mutant-manager/ui/parts/TopBar.svelte';
-	import { ordinal, score } from '$lib/games/mutant-manager/ui/text.js';
+	import { capitalize, ordinal, score } from '$lib/games/mutant-manager/ui/text.js';
 
 	const career = $derived(game.career!);
 	const base = $derived(`/mutant-manager/career/${career.id}`);
 	const mine = $derived(gameNow(career));
 	const home = $derived(mine?.home === career.city);
 	const teams = $derived(mine ? [career.city, home ? mine.away : mine.home] : []);
+	const books = $derived(game.shelf!.books);
 	const progress = $derived(mine && game.simulating === mine.key ? game.live[mine.key] : null);
-	const started = $derived(!!mine && game.session?.key === mine.key);
+	const started = $derived(
+		!!mine && game.session?.key === mine.key && game.session.match.begun
+	);
 
 	const title = $derived.by(() => {
 		const { phase, week, cup, playoffs } = career;
@@ -85,11 +90,7 @@
 								height={Math.min(188, width * 2.35)}
 							/>
 						</span>
-						{#each PARTS as part (part)}
-							<i style:background={shadeFor(background, colorsOf(team)[1], levels[part])}>
-								{levels[part]}
-							</i>
-						{/each}
+						<LevelColumn {levels} colors={colorsOf(team)} row={27} />
 					</div>
 				{/each}
 			</div>
@@ -105,6 +106,29 @@
 		{#if game.simulating}
 			<b role="status">Playing…</b>
 		{:else}
+			<div class="books">
+				{#each ['O', 'D'] as const as side (side)}
+					<label>
+						{capitalize(sideName(side))}
+						<select
+							value={bookInUse(career, side, books)?.id ?? ''}
+							disabled={started}
+							onchange={(e) => game.useBook(side, e.currentTarget.value || null)}
+						>
+							<optgroup label="Your team">
+								<option value="">{career.name ?? career.city}</option>
+							</optgroup>
+							<optgroup label="Your playbooks">
+								{#each books as book (book.id)}
+									<option value={book.id} disabled={!canUse(career, side, book)}>
+										{book.name}
+									</option>
+								{/each}
+							</optgroup>
+						</select>
+					</label>
+				{/each}
+			</div>
 			<a href="{base}/game">{started ? 'Keep playing' : 'Play'}</a>
 			<button onclick={leaveToMack}>{started ? 'Let Mack coach the rest' : 'Let Mack coach'}</button>
 		{/if}
@@ -172,24 +196,19 @@
 		height: 180px;
 	}
 
-	i {
-		display: block;
-		height: 27px;
-		font-size: 19px;
-		font-weight: 800;
-		line-height: 27px;
-	}
-
 	.parts {
 		position: absolute;
 		top: 356px;
 		left: 668px;
 		width: 104px;
 		text-align: center;
+		line-height: 27px;
 		color: var(--muted);
 	}
 
 	.parts i {
+		display: block;
+		height: 27px;
 		font-size: 17px;
 		font-weight: 700;
 	}
@@ -237,6 +256,36 @@
 		text-align: center;
 	}
 
+	.books {
+		display: grid;
+		align-content: center;
+		gap: 10px;
+		width: 424px;
+		padding: 0 20px 0 26px;
+		background: var(--panel);
+		text-align: left;
+	}
+
+	.books label {
+		display: flex;
+		align-items: center;
+		font-size: 19px;
+		font-weight: 700;
+	}
+
+	.books select {
+		width: 280px;
+		height: 40px;
+		margin-left: auto;
+		font-weight: 600;
+		text-overflow: ellipsis;
+	}
+
+	.books select:disabled {
+		opacity: 0.6;
+		cursor: default;
+	}
+
 	.actions a {
 		flex: 1;
 		background: var(--yellow);
@@ -251,7 +300,7 @@
 	}
 
 	.actions button {
-		width: 340px;
+		width: 330px;
 		background: var(--panel);
 		font-size: 23px;
 		font-weight: 700;

@@ -77,18 +77,24 @@ export function laneFrom(main: string, i = 0): string {
 }
 
 /**
- * A level as a shade of the lane: darker under 3, and toward the team's second color over 3, but never so far that the
- * number gets hard to read.
+ * What a level is written on, and in: the color a team's mutants stand on, darker under 3 and toward the team's second
+ * color over 3, but never so far that the number gets hard to read. It's the same in every lane, though those alternate.
  */
-export function shadeFor(lane: string, second: string, level: number): string {
+export function shadeFor(
+	main: string,
+	second: string,
+	level: number
+): { background: string; ink: string } {
+	const lane = laneFrom(main);
 	const high = brightness(second) > brightness(lane) + 0.08 ? second : '#ffffff';
 	const to = level > 3 ? high : '#0b1216';
-	const ink = brightness(inkOn(lane)) + 0.05;
+	const ink = inkOn(lane);
+	const letters = brightness(ink) + 0.05;
 	let much = level > 3 ? Math.min(0.62, (level - 3) * 0.13) : (4 - level) * 0.1;
 	for (;;) {
-		const shade = mix(lane, to, much);
-		const b = brightness(shade) + 0.05;
-		if (Math.max(ink, b) / Math.min(ink, b) >= 3.1 || much <= 0) return shade;
+		const background = mix(lane, to, much);
+		const b = brightness(background) + 0.05;
+		if (Math.max(letters, b) / Math.min(letters, b) >= 3.1 || much <= 0) return { background, ink };
 		much -= 0.05;
 	}
 }

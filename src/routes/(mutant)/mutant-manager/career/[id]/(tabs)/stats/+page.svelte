@@ -57,19 +57,6 @@
 			]
 		},
 		{
-			name: 'Receiving',
-			first: 3,
-			has: (of) => of('targets') || of('catches'),
-			columns: [
-				GAMES,
-				plain('Receptions', 'catches'),
-				plain('Targets', 'targets'),
-				plain('Yards', 'catchYards'),
-				ratio('Yards / target', 'catchYards', 'targets'),
-				plain('TDs', 'catchTouchdowns')
-			]
-		},
-		{
 			name: 'Rushing',
 			first: 2,
 			has: (of) => of('runs'),
@@ -80,6 +67,19 @@
 				ratio('Yards / carry', 'runYards', 'runs'),
 				plain('TDs', 'runTouchdowns'),
 				plain('Fumbles', 'fumbles')
+			]
+		},
+		{
+			name: 'Receiving',
+			first: 3,
+			has: (of) => of('targets') || of('catches'),
+			columns: [
+				GAMES,
+				plain('Receptions', 'catches'),
+				plain('Targets', 'targets'),
+				plain('Yards', 'catchYards'),
+				ratio('Yards / target', 'catchYards', 'targets'),
+				plain('TDs', 'catchTouchdowns')
 			]
 		},
 		{
@@ -97,7 +97,7 @@
 		},
 		{
 			name: 'Total',
-			first: 1,
+			first: 3,
 			has: () => true,
 			columns: [
 				GAMES,

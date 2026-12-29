@@ -13,9 +13,10 @@
 		type Mutant,
 		type Part
 	} from '../../parts.js';
-	import { clothesOf, colorsOf, inkOn, laneOf, shadeFor } from '../colors.js';
+	import { clothesOf, colorsOf, inkOn, laneOf } from '../colors.js';
 	import Figure from '../Figure.svelte';
 	import { anchorsOf } from '../figure.js';
+	import LevelColumn from './LevelColumn.svelte';
 
 	interface Props {
 		team: string;
@@ -33,7 +34,8 @@
 	}
 	let { team, mutants, top, explains = true, edit }: Props = $props();
 
-	const LEFT_EDGE = 96;
+	/** The names of the parts, on both sides. */
+	const EDGE = 84;
 	const POPUP = 392;
 	/** Where each label stands, from the top. */
 	const LEFT: Partial<Record<Part, number>> = { brains: 0.03, arms: 0.3, hips: 0.56, feet: 0.8 };
@@ -52,15 +54,14 @@
 	const count = $derived(mutants.length);
 	const man = $derived(Math.min(picked, count - 1));
 	const mutant = $derived(mutants[man]);
-	const second = $derived(colorsOf(team)[1]);
 
 	const height = $derived(810 - top);
-	const lane = $derived(Math.min(134, Math.floor(800 / (count - 1))));
-	const center = $derived(1440 - LEFT_EDGE - lane * (count - 1));
+	const lane = $derived(Math.min(134, Math.floor(768 / (count - 1))));
+	const center = $derived(1440 - 2 * EDGE - lane * (count - 1));
 	const row = $derived(Math.min(40, (height - 300) / count + 8, (height - 262) / 9.6));
 	const small = $derived(height - 9 * row - 74);
 
-	const x = $derived(LEFT_EDGE + man * lane);
+	const x = $derived(EDGE + man * lane);
 	const background = $derived(laneOf(team, man));
 	const ink = $derived(inkOn(background));
 	const tall = $derived(Math.min(height - 76, 600));
@@ -142,13 +143,19 @@
 		if (e.target instanceof Element && !e.target.closest('.popup, .center button, .center svg')) drop();
 	}}
 >
-	<div class="labels" style:top="{small + 34}px">
-		{#each PARTS as p (p)}
-			<div class:on={part === p} style:height="{row}px" style:line-height="{row}px">
-				{PART_NAMES[p]}
-			</div>
-		{/each}
-	</div>
+	{#each ['left', 'right'] as side (side)}
+		<div
+			class="labels {side}"
+			style:top="{small + 34}px"
+			style:width="{EDGE}px"
+			style:line-height="{row}px"
+			aria-hidden={side === 'right'}
+		>
+			{#each PARTS as p (p)}
+				<div class:on={part === p} style:height="{row}px">{PART_NAMES[p]}</div>
+			{/each}
+		</div>
+	{/each}
 
 	{#each mutants as m, i (i)}
 		{#if i === man}
@@ -235,16 +242,7 @@
 					/>
 				</span>
 				<span class="name">{m.name.split(' ').at(-1)}</span>
-				{#each PARTS as p (p)}
-					<i
-						class:on={part === p}
-						style:height="{row}px"
-						style:line-height="{row}px"
-						style:background={shadeFor(color, second, m[p])}
-					>
-						{m[p]}
-					</i>
-				{/each}
+				<LevelColumn levels={m} colors={colorsOf(team)} {row} {part} />
 				<b>{money(costOf(m))}</b>
 			</button>
 		{/if}
@@ -287,20 +285,27 @@
 		position: absolute;
 		inset: 0 0 0;
 		display: flex;
-		padding-left: 96px;
+		padding: 0 84px;
 	}
 
 	.labels {
 		position: absolute;
-		left: 0;
-		width: 96px;
 		font-size: 18px;
 		font-weight: 700;
 		color: var(--muted);
 	}
 
+	.labels.left {
+		left: 0;
+		text-align: right;
+	}
+
+	.labels.right {
+		right: 0;
+	}
+
 	.labels div {
-		padding-left: 16px;
+		padding: 0 11px;
 	}
 
 	.labels .on {
@@ -308,12 +313,18 @@
 		color: var(--ink);
 	}
 
+	/* a button that isn't a flexbox puts what's in it halfway down, and the levels have to line up with their names */
 	.lane {
 		position: relative;
+		display: flex;
 		flex: none;
+		flex-direction: column;
+		justify-content: flex-start;
+		align-items: stretch;
 		height: 100%;
 		overflow: hidden;
 		text-align: center;
+		--level-size: 22px;
 	}
 
 	.lane:hover {
@@ -322,13 +333,15 @@
 
 	.small {
 		display: flex;
+		flex: none;
 		align-items: flex-end;
 		justify-content: center;
 		margin-top: 4px;
 	}
 
 	.name {
-		display: block;
+		flex: none;
+		height: 28px;
 		padding: 0 2px;
 		margin-top: 2px;
 		overflow: hidden;
@@ -337,16 +350,6 @@
 		font-weight: 700;
 		line-height: 28px;
 		white-space: nowrap;
-	}
-
-	.lane i {
-		display: block;
-		font-size: 22px;
-		font-weight: 800;
-	}
-
-	.lane i.on {
-		box-shadow: inset 0 0 0 3px var(--yellow);
 	}
 
 	.lane > b {

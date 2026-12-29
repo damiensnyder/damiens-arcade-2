@@ -255,25 +255,23 @@ export class Practice {
 	bookOf = (side: Side) => this.booksNow[side];
 	formationsOf = (side: Side): Formation[] => this.booksNow[side][side];
 
-	/** The usual playbook for a practice squad. */
-	private squadBook(team: string): string {
-		const id = this.size === 9 ? (team === 'q0' ? 'easy' : 'sq') : 'm' + this.size;
-		return (this.shelf.books.find((b) => b.id === id) ?? this.shelf.books[0]).id;
-	}
 	private inUse(career: Career, side: Side): string {
 		const id = career.inUse[side];
 		return id && this.shelf.books.some((b) => b.id === id) ? id : own(career);
 	}
 
-	/** In a career: the player's team on this side of the ball, and a practice squad on the other. */
+	/**
+	 * In a career: the player's team on this side of the ball, and a practice squad on the other. The squad runs the
+	 * team's own playbook too, until another one is picked for it.
+	 */
 	private matchUp(side: Side, squad?: string): void {
 		const career = this.careers[0];
 		const tier = careerTier(career);
 		const last: Matchup | null = career.matchup?.tier === tier ? career.matchup : null;
 		const is = (id?: string) => this.squads.some((s) => s.id === id);
 		const picked = is(squad) ? squad! : is(last?.squad) ? last!.squad : 'q' + tier;
-		const known = last?.squad === picked && this.shelf.books.some((b) => b.id === last.book);
-		const theirs = known ? last!.book! : this.squadBook(picked);
+		const known = last?.squad === picked && this.shelf.books.some((b) => b.id === last.squadBook);
+		const theirs = known ? last.squadBook! : own(career);
 		const [team, book] = [
 			{ [side]: own(career), [other(side)]: picked },
 			{ [side]: this.inUse(career, side), [other(side)]: theirs }
@@ -299,7 +297,7 @@ export class Practice {
 			matchup: {
 				side,
 				squad: this.teamOf(theirs).id,
-				book: this.bookOf(theirs).id,
+				squadBook: this.book[theirs] === id ? null : this.bookOf(theirs).id,
 				tier: careerTier(c)
 			}
 		}));
@@ -407,8 +405,7 @@ export class Practice {
 		this.shelf.books = this.shelf.books.filter((b) => b.id !== id);
 		for (const side of ['O', 'D'] as const)
 			if (this.book[side] === id) {
-				const isMine = this.career && this.team[side] === own(this.career);
-				this.book[side] = isMine ? own(this.career!) : this.shelf.books[0].id;
+				this.book[side] = this.career ? own(this.career) : this.shelf.books[0].id;
 				this.at[side] = { formation: 0, play: 0 };
 			}
 		this.shelf.saveSoon();

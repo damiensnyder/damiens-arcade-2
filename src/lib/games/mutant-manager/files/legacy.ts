@@ -182,7 +182,7 @@ export async function convertOldCareer(file: unknown): Promise<Career> {
 			: {
 					side: S.vs.k,
 					squad: S.vs.q,
-					book: bookId(S.vs.b),
+					squadBook: null,
 					tier: S.vs.t === 2 ? 2 : S.vs.t === 1 ? 1 : 0
 				},
 		isNew: S.first,

@@ -399,7 +399,8 @@ export function newSeason(career: Career, accepts: boolean): Career {
 		homes,
 		form,
 		news,
-		from: league
+		from: league,
+		matchup: career.matchup && { ...career.matchup, squadBook: null }
 	};
 	const movedUp = careerTier(next) > careerTier(career);
 	next.joiningBonus = movedUp ? tenths(careerCap(next) * 0.6) : 0;

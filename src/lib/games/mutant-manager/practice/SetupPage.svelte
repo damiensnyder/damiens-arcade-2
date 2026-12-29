@@ -3,8 +3,9 @@
 	import { sideName } from '../data/index.js';
 	import { PARTS, PART_NAMES } from '../parts.js';
 	import type { Side } from '../plays/model.js';
-	import { brightness, inkOn, laneFrom, shadeFor } from '../ui/colors.js';
+	import { brightness, inkOn, laneFrom } from '../ui/colors.js';
 	import Figure from '../ui/Figure.svelte';
+	import LevelColumn from '../ui/parts/LevelColumn.svelte';
 	import { capitalize } from '../ui/text.js';
 	import type { Practice } from './practice.svelte.js';
 	import SwapButton from './SwapButton.svelte';
@@ -63,9 +64,7 @@
 							height={Math.min(188, width * 2.35)}
 						/>
 					</span>
-					{#each PARTS as part (part)}
-						<i style:background={shadeFor(background, hot, levels[part])}>{levels[part]}</i>
-					{/each}
+					<LevelColumn {levels} colors={[kit.jersey, hot]} row={27} />
 				</div>
 			{/each}
 		</div>
@@ -193,24 +192,19 @@
 		height: 180px;
 	}
 
-	i {
-		display: block;
-		height: 27px;
-		font-size: 19px;
-		font-weight: 800;
-		line-height: 27px;
-	}
-
 	.parts {
 		position: absolute;
 		top: 356px;
 		left: 668px;
 		width: 104px;
 		text-align: center;
+		line-height: 27px;
 		color: var(--muted);
 	}
 
 	.parts i {
+		display: block;
+		height: 27px;
 		font-size: 17px;
 		font-weight: 700;
 	}

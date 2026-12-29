@@ -86,7 +86,8 @@ export interface Matchup {
 	/** The side of the ball your team was on. */
 	side: Side;
 	squad: string;
-	book: string | null;
+	/** The playbook the squad ran, if it wasn't your team's own. */
+	squadBook: string | null;
 	tier: Tier;
 }
 
