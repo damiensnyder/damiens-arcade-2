@@ -14,7 +14,6 @@
 		['', 'Standings'],
 		['/schedule', 'Schedule'],
 		['/roster', 'Roster'],
-		['/finances', 'Finances'],
 		['/stats', 'Stats'],
 		['/practice', 'Practice'],
 		['/settings', 'Settings']

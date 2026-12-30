@@ -1,25 +1,25 @@
 // Careers saved by earlier versions of the game.
 
 import { gameNow } from './rules.js';
-import { openAccounts, withResult } from './finances.js';
+import { withResult } from './finances.js';
 import { cupSchedule, fromPast, orderForPlayer, scheduleOf, seasonOf } from './season.js';
 import type { Career } from './types.js';
 
-type Added = 'evenFrom' | 'recent' | 'accounts';
+type Added = 'evenFrom' | 'recent' | 'playoffPay';
 export type SavedCareer = Omit<Career, Added> & Partial<Pick<Career, Added>>;
 
 /** Adds what a career didn't have yet when it was saved. Its money stays as it was. */
 export function upgradeCareer(saved: SavedCareer): Career {
-	if (saved.accounts && saved.evenFrom !== undefined && saved.recent !== undefined)
-		return saved as Career;
-	const { phase, week, games, year, bank } = saved;
+	const { evenFrom, recent, playoffPay = 0, phase, week, games, year } = saved;
+	if (evenFrom !== undefined && recent !== undefined)
+		return { ...saved, evenFrom, recent, playoffPay };
 	const begun =
 		phase !== 'new' && (phase !== 'season' || week > 0 || Object.keys(games).length > 0);
 	const career: Career = {
 		...saved,
 		evenFrom: begun ? year + 1 : year,
 		recent: '',
-		accounts: openAccounts(bank)
+		playoffPay
 	};
 	if (!begun) career.order = orderForPlayer(career);
 	return { ...career, recent: recentOf(career) };

@@ -12,15 +12,7 @@ import {
 	type LeagueId
 } from '../teams/leagues.js';
 import { teamRoster } from '../teams/rosters.js';
-import {
-	JOINING_BONUS,
-	STARTING_FUNDS,
-	TITLE_PRIZE,
-	enter,
-	openAccounts,
-	settleUp,
-	weeksOf
-} from './finances.js';
+import { JOINING_BONUS, STARTING_FUNDS, TITLE_PRIZE, settleUp, weeksOf } from './finances.js';
 import {
 	careerCap,
 	careerTier,
@@ -76,7 +68,6 @@ export function createCareer({ city, league, size, isNew, seed }: NewCareer): Ca
 		league,
 		year: 1,
 		bank,
-		accounts: openAccounts(bank),
 		recent: '',
 		mutants,
 		startingBrains: mutants.map((m) => m.brains),
@@ -120,6 +111,7 @@ function freshSeason() {
 		games: {},
 		plays: { O: [], D: [] },
 		playoffs: null,
+		playoffPay: 0,
 		finish: null,
 		champion: null,
 		runnerUp: null,
@@ -144,15 +136,6 @@ export function gamesNow(career: Career): KeyedFixture[] {
 	if (phase === 'cup')
 		return [{ home: city, away: cup!.opponents[cup!.round], key: 'c' + cup!.round }];
 	return [];
-}
-
-/** What a week, or a round after the season, is called in the accounts. */
-function roundKey({ phase, week, playoffs, cup }: Career): string {
-	return phase === 'season'
-		? `${week}`
-		: phase === 'cup'
-			? `c${cup!.round}`
-			: `p${playoffs!.length - 1}`;
 }
 
 export function gameNow(career: Career): KeyedFixture | null {
@@ -187,7 +170,7 @@ export function finishRound(career: Career): Career {
 	const mine = gameNow(career);
 	const won = !!mine && winnerOf(career.games[mine.key].score, mine) === career.city;
 	const games = gamesNow(career);
-	career = settleUp(career, roundKey(career), mine, won);
+	career = settleUp(career, mine, won);
 
 	if (career.phase === 'season') {
 		const next = { ...career, week: career.week + 1 };
@@ -287,7 +270,8 @@ function closeSeason(career: Career): Career {
 	};
 	const prize = prizes.reduce((sum, p) => sum + p.amount, 0);
 	return {
-		...(prize ? enter(career, { key: 'end', prize }) : career),
+		...career,
+		bank: career.bank + prize,
 		phase: 'over',
 		summary,
 		past: [...career.past, past]
@@ -396,7 +380,6 @@ export function newSeason(career: Career, accepts: boolean): Career {
 	const movedUp = careerTier(next) > careerTier(career);
 	next.joiningBonus = movedUp ? careerCap(next) * JOINING_BONUS : 0;
 	next.bank = next.bank + next.joiningBonus;
-	next.accounts = openAccounts(next.bank, next.joiningBonus);
 	// a team's own playbook is made for its league. Yours comes along as it is
 	if (careerTier(next) !== careerTier(career)) next.book ??= ownBook(career, city);
 	next.order = orderForPlayer(next);

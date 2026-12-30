@@ -1,8 +1,8 @@
-// A team's money: what it earns, what its parts cost, and the accounts of the season. All of it is in millions.
+// A team's money: what it earns and what its parts cost. All of it is in millions.
 
 import { PRICES, payroll, swapCost, tenths, type Part } from '../parts.js';
 import { careerCap, seasonOf } from './season.js';
-import type { Account, Career, Fixture } from './types.js';
+import type { Career, Fixture } from './types.js';
 
 /** Of the league's cap. */
 export const STARTING_FUNDS = 0.1;
@@ -59,38 +59,17 @@ export function gamePay(career: Career, game: Fixture): number {
 	return base * (1 + winRate(career) * (game.home === career.city ? 1 : 0.5));
 }
 
-// ---------- the accounts
-
-/** The first line of a season, with what the team starts it with. */
-export const openAccounts = (bank: number, bonus = 0): Account[] => [
-	{ key: 'start', league: 0, game: 0, service: 0, prize: bonus, funds: bank }
-];
-
-type Entry = Pick<Account, 'key'> & Partial<Omit<Account, 'funds'>>;
-
-export function enter(career: Career, entry: Entry): Career {
-	const line = { league: 0, game: 0, service: 0, prize: 0, ...entry };
-	const bank = career.bank + line.league + line.game + line.prize - line.service;
-	return { ...career, bank, accounts: [...career.accounts, { ...line, funds: bank }] };
-}
-
 /** Pays for a week of the season, or a game after it. `game` is the team's own, if it has one. */
-export function settleUp(career: Career, key: string, game: Fixture | null, won: boolean): Career {
+export function settleUp(career: Career, game: Fixture | null, won: boolean): Career {
 	const season = career.phase === 'season';
-	if (!season && !game) return career;
-	const next = enter(career, {
-		key,
-		league: season ? weeklyShare(career) : 0,
-		service: season && game ? gameCost(career) : 0,
-		game: game ? gamePay(career, game) : 0
-	});
-	return game ? { ...next, recent: withResult(career.recent, won) } : next;
-}
-
-/** What went into parts, or came out of them, before each line of the accounts, and since the last one. */
-export function partsBought({ accounts, bank }: Career): number[] {
-	const before = accounts.map((a, i) =>
-		i ? accounts[i - 1].funds + a.league + a.game + a.prize - a.service - a.funds : 0
-	);
-	return [...before, (accounts.at(-1)?.funds ?? bank) - bank];
+	const week = season ? weeklyShare(career) : 0;
+	if (!game) return { ...career, bank: career.bank + week };
+	const pay = gamePay(career, game);
+	const cost = season ? gameCost(career) : 0;
+	return {
+		...career,
+		bank: career.bank + week + pay - cost,
+		playoffPay: career.playoffPay + (season ? 0 : pay),
+		recent: withResult(career.recent, won)
+	};
 }

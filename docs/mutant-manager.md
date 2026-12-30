@@ -18,7 +18,7 @@ This was ported from the prototype page, version 1798496466-da4b. It reads what 
 - Money is never rounded, only shown to the nearest $0.1M. A part can be bought when its price as shown is no more than the funds as shown. Funds below zero, after that or after paying for service, show as $0.
 - A play gives every player a script. Each part of it takes some of his Brains. For every 2 he has left, one thing in it can be changed at the line.
 
-`sim/game.ts` has the rules around a snap, `career/rules.ts` those of a season, and `career/finances.ts` the money. `career/upgrade.ts` reads careers saved before there were accounts. The schedules of their seasons were made another way, so `evenFrom` says from which year on the present one holds.
+`sim/game.ts` has the rules around a snap, `career/rules.ts` those of a season, and `career/finances.ts` the money. `career/upgrade.ts` reads careers saved before these rules. The schedules of their seasons were made another way, so `evenFrom` says from which year on the present one holds.
 
 ## Where things are
 
