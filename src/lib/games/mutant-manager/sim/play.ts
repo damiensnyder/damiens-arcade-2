@@ -5,7 +5,8 @@
 // or right (R1..), as "ball" (whoever takes the snap), or by place (near:X:Y).
 //
 //   offense   to X Y [stop] | go DIR | sit | open | take [here] | handoff ID | pitch ID | fake ID | scramble | wait T
-//             pass READ READ ... [any]      READ is ID (if he's open), ID@BOX (if nobody is in the box) or ID! (no matter what)
+//             pass READ READ ... [any]      READ is ID (if he's open), ID? (if he's open and the passer is under pressure),
+//                                       ID@BOX (if nobody is in the box) or ID! (no matter what)
 //             block DIR|L1..L5|R1..R5|C|near:X:Y push|guard [T] | block lead [ID]
 //   defense   to X Y | rush [left|right] | tackle | spy [WHO] [run] | wait T
 //             man WHO [switch] [inside|outside] [press|under|off] [run]
@@ -39,6 +40,8 @@ export interface Read {
 	/** Throw if nobody is in this box, rather than if he is open. */
 	clear: Box | null;
 	always: boolean;
+	/** A hot route: only for when a free rusher is on his way. */
+	pressured: boolean;
 }
 export type Condition =
 	| { kind: 'run' }
@@ -231,8 +234,14 @@ function parseStep(raw: RawStep, side: 'O' | 'D', size: TeamSize, depth: number)
 				const any = args.at(-1) === 'any';
 				const reads = (any ? args.slice(0, -1) : args).map((r): Read => {
 					const always = r.endsWith('!');
-					const [id, box] = (always ? r.slice(0, -1) : r).split('@');
-					return { to: player(id), clear: box === undefined ? null : parseBox(box), always };
+					const pressured = r.endsWith('?');
+					const [id, box] = (always || pressured ? r.slice(0, -1) : r).split('@');
+					return {
+						to: player(id),
+						clear: box === undefined ? null : parseBox(box),
+						always,
+						pressured
+					};
 				});
 				if (reads.length || any) return { op, reads, any };
 				break;

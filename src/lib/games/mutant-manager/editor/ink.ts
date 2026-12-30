@@ -17,7 +17,7 @@ export function paintEditor(pen: Pen, editor: Editor): void {
 	for (const id of idsOf(play)) if (id !== man) paintScript(pen, editor, id);
 	if (man) {
 		pen.style(YELLOW);
-		pen.ring(editor.placeOf(man));
+		pen.ring(pen.spot(editor.placeOf(man)));
 		paintScript(pen, editor, man);
 	}
 	pen.style('#fff');
@@ -143,7 +143,7 @@ function paintScript(pen: Pen, editor: Editor, id: PlayerId): void {
 			}
 		}
 	};
-	const at = spotOf(play.players[id], offense);
+	const at = pen.spot(spotOf(play.players[id], offense));
 	follow(play.players[id].steps, at, null, [], false);
 }
 

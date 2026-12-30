@@ -8,6 +8,9 @@ const FRAME = 0.1;
 const KNOT = 2;
 /** Everybody slides from where he was to where the play has him for this long. */
 const BLEND = 0.5;
+/** How long he lies there before the other team's return is shown, and how long that waits for the camera. */
+const TURN_AFTER = 0.7;
+const TURN_TAKES = 1.3;
 /** How long a scorer runs on. */
 const RUN_OUT = 0.7;
 /** A block that has come this far apart is over. */
@@ -27,14 +30,18 @@ export class Playback {
 	private men: FieldMan[];
 	private from: [number, number][];
 	private half: number;
+	/** Seconds until it starts. */
+	private wait: number;
 
 	constructor(
 		readonly result: SnapResult,
 		all: readonly FieldMan[],
 		offense: 0 | 1,
 		private line: number,
-		cut = false
+		cut = false,
+		isReturn = false
 	) {
+		this.wait = isReturn ? TURN_TAKES : 0;
 		const size = (all.length / 2) as 7 | 9 | 11;
 		this.half = halfWidth(size);
 		this.duration = (result.frames.length - 1) * FRAME;
@@ -50,7 +57,11 @@ export class Playback {
 	}
 
 	get over(): boolean {
-		return this.time >= this.duration;
+		return this.time >= this.duration && !this.wait;
+	}
+	/** The other team has it, and now it's their turn. */
+	get turnsOver(): boolean {
+		return !!this.result.then && this.over && this.after >= TURN_AFTER;
 	}
 
 	private number(frame: number, i: number): number {
@@ -79,6 +90,10 @@ export class Playback {
 
 	/** Moves everybody on by this many seconds. */
 	tick(seconds: number): void {
+		if (this.wait) {
+			this.wait = Math.max(0, this.wait - seconds);
+			return this.show(0);
+		}
 		const whistle = this.over;
 		this.time = Math.min(this.duration, this.time + seconds);
 		if (whistle) this.after += seconds;
@@ -87,6 +102,7 @@ export class Playback {
 	}
 
 	jump(time: number): void {
+		this.wait = 0;
 		this.time = clamp(time, 0, this.duration);
 		this.after = 0;
 		this.show(0);
@@ -139,6 +155,9 @@ export class Playback {
 				case 'fumble':
 					this.target = null;
 					break;
+				case 'down':
+					if (time < e.until - 0.3) for (const who of e.who) lying.set(men[who], 0.9);
+					break;
 				case 'tackle':
 				case 'sack':
 					if (time < this.duration - 0.15) break;
@@ -174,6 +193,7 @@ export class Playback {
 		const { result, men, scorer } = this;
 		const holding = (m: FieldMan) => ({ x: m.x, y: m.y, height: 0, holder: m, waiting: false });
 		if (scorer) return holding(scorer);
+		if (this.over && result.taker !== undefined) return holding(men[result.taker]);
 		const holder = result.holders[Math.min(result.holders.length - 1, Math.round(time / FRAME))];
 		if (holder !== null) return holding(men[holder]);
 		const at = clamp(time / FRAME, 0, result.frames.length - 1);

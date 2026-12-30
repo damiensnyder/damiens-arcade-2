@@ -21,6 +21,15 @@ export const ACCEL = 9;
 export const ACCEL_PER_FEET = 0.14;
 /** The stronger of two overlapping bodies gives less ground. */
 export const SHOVE_PER_ABS = 0.05;
+/** Cuts: how far from the point a man may come out of one, how hard he brakes for it, and how much of his grip goes into
+ *  turning. The rest already goes into getting up to speed again. */
+export const CUT_ROOM = 0.6;
+export const CUT_BRAKE = 0.85;
+export const CUT_LEAN = 0.7;
+/** Back onto the line he is running along within about this long, unless he is this far off it. */
+export const LINE_TIME = 0.2;
+export const LINE_EASE = 0.3;
+export const LINE_LOST = 2.5;
 /** A passer who may still throw doesn't run flat out. */
 export const LOOKING_SPEED = 0.93;
 
@@ -41,6 +50,8 @@ export const CRASH_X = 10;
 export const CONTACT = 1;
 export const DOUBLE_TEAM_REACH = 0.6;
 export const SHED = 0.8;
+/** A guard block lasts this many times as long as any other. */
+export const GUARD_HOLD = 1.2;
 export const SHED_PER_ABS = 1.8;
 export const SHED_PER_HIPS = 0.3;
 export const SHED_MIN = 0.25;
@@ -117,32 +128,51 @@ export const BALL_SPEED_PER_ARMS = 2.3;
 export const MAX_THROW = 21.875;
 export const MAX_THROW_PER_ARMS = 9.375;
 export const LOB = 0.7;
+export const LONGEST_FLIGHT = 4;
+/** The least time from getting hold of the ball to letting go of it. */
+export const WINDUP = 0.3;
+/** A passer sets his feet before he throws (he slows down to this), unless a free defender is this close. */
+export const SET_SPEED = 1;
+export const SET_SPACE = 2.3;
+/** One this close, and he looks for his hot routes. */
+export const HOT_SPACE = 4;
+/** One this close, and he doesn't finish his drop either. */
+export const DROP_SPACE = 1.7;
+/** On the move: how much speed and range a throw loses for each yard a second away from the target, and how much wider it
+ *  goes for each yard a second in any direction. */
+export const ARM_PER_RETREAT = 0.06;
+export const ERROR_PER_SPEED = 0.07;
 /** Softer throws a passer also weighs, and how much farther downfield one has to be worth it. */
 export const TOUCH_SPEEDS = [20, 15];
 export const TOUCH_GAIN = 1;
 export const RELEASE_HEIGHT = 2;
 export const CATCH_HEIGHT = 1.5;
 export const GRAVITY = 10.7;
-export const READ_DWELL = 0.5;
+export const READ_DWELL = 0.4;
 export const SEE_OPEN = 0.05;
 export const PASS_BEAT = 0.2;
 export const ANY_RECOGNIZE = 0.5;
 export const ANY_RECOGNIZE_PER_EYES = 0.02;
-/** How old a passer's picture of the field is. He knows his own man's route, so that picture is fresher. */
+/** How old a passer's picture of the defense is. He knows where his own men are going. */
 export const SEE_LAG = 0.33;
 export const SEE_LAG_PER_EYES = 0.11;
-export const SEE_LAG_MATE = 0.4;
-export const OPEN_MARGIN = 0.08;
+export const OPEN_MARGIN = 0;
 export const OPEN_MARGIN_PER_ARMS = 0.04;
 export const OPEN_MARGIN_PER_HANDS = 0.06;
 export const OPEN_MARGIN_MIN = -0.5;
+/** The longer a ball hangs, the more room he wants to see: this much more for each second over that. */
+export const OPEN_MARGIN_DEEP = 0.3;
+export const DEEP_FLIGHT = 0.7;
 export const OPEN_CONTEST_RADIUS = 0.8;
 export const PATH_BLOCK_RADIUS = 0.8;
 export const DEFENDER_TURN = 0.5;
 export const POCKET_RADIUS = 4;
 export const POCKET_SPEED = 0.45;
-export const PANIC_RADIUS = 1.8;
-export const PANIC_MARGIN = 0.4;
+/** A free rusher this close, and he'll take a tighter window... */
+export const PANIC_RADIUS = 2.3;
+/** ...and one this close makes him run for it. */
+export const FLEE_RADIUS = 1;
+export const PANIC_MARGIN = 0.6;
 export const SCRAMBLE_GAIN = 6;
 export const PASSER_BACK_LIMIT = 1.5;
 export const PITCH_SPEED = 12;
@@ -266,6 +296,9 @@ export const BAIL_AHEAD = 4;
 export const PATH_CONE = 60;
 export const PATH_PULL = 0.6;
 export const PATH_ARRIVE = 1.5;
+/** The same for a runner with a cut to make, and how far from the point he may come out of it. */
+export const PATH_CUT_ARRIVE = 1.2;
+export const PATH_CUT_ROOM = 1.6;
 export const PATH_GIVE_UP = 1.5;
 export const PATH_BOXED = 2;
 export const PATH_OPEN_FIELD = 2;
@@ -319,3 +352,14 @@ export const RECOVER_RADIUS = 5;
 export function scaled(level: number): number {
 	return 3 + (level - 5) * (2 / 3);
 }
+
+// --- after a turnover
+
+/** A man who was in the tackle needs this long to get up. */
+export const GET_UP = 1.2;
+/** A man who falls on a loose ball needs this long to be off with it. */
+export const SCOOP = 0.6;
+/** Yards to go after the ball is downed in the end zone it was taken in, as at the start of any other drive. */
+export const TOUCHBACK = 30;
+/** Taken this close to his own goal line, he can't be blamed for being carried over it. */
+export const MOMENTUM = 5;

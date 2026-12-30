@@ -60,8 +60,8 @@ export function whoCarried(result: SnapResult): Carried {
 
 const numberOf = (result: SnapResult, man: number) => +result.men[man].id.slice(1) - 1;
 
-/** Adds a snap to both teams' boxes. */
-export function addToBox(result: SnapResult, offense: Box, defense: Box): void {
+/** Adds a snap to both teams' boxes. Yards on a return aren't rushing yards. */
+export function addToBox(result: SnapResult, offense: Box, defense: Box, isReturn = false): void {
 	const add = (man: number | undefined, stat: Stat, amount = 1) => {
 		if (man === undefined) return;
 		const box = result.men[man].side === 'O' ? offense : defense;
@@ -96,7 +96,7 @@ export function addToBox(result: SnapResult, offense: Box, defense: Box): void {
 			case 'sack':
 				for (const man of e.by) {
 					add(man, 'tackles');
-					if (yards < 0) add(man, 'tacklesForLoss');
+					if (yards < 0 && !isReturn) add(man, 'tacklesForLoss');
 				}
 				break;
 			case 'fumble':
@@ -109,6 +109,7 @@ export function addToBox(result: SnapResult, offense: Box, defense: Box): void {
 				break;
 		}
 	}
+	if (isReturn) return;
 	const { last } = whoCarried(result);
 	if (last === null || outcome === 'incomplete' || outcome === 'interception') return;
 	const line = offense[last];

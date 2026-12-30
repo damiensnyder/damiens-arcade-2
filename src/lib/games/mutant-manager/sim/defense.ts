@@ -13,6 +13,7 @@ import {
 	type SpyStep,
 	type Step
 } from './play.js';
+import { runTo } from './route.js';
 import type { Picture, Player, Snap, Vec } from './state.js';
 import { indexOf, nextStep, runSteps } from './steps.js';
 
@@ -172,7 +173,9 @@ function act(s: Snap, d: Player, step: Step, seen: Picture): Vec | null {
 	}
 	switch (step.op) {
 		case 'to':
-			return seek(s, d, s.ballX + step.x, s.los + step.y, true, 0.4);
+			return d.queue[0]?.op === 'to'
+				? runTo(s, d, step, d.queue[0], 'D')
+				: seek(s, d, s.ballX + step.x, s.los + step.y, true, 0.4);
 		case 'wait':
 			return s.t >= step.until - 1e-9 ? null : STILL;
 		case 'tackle':

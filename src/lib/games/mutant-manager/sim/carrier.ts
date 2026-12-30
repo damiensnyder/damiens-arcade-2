@@ -3,6 +3,8 @@
 import * as C from './constants.js';
 import { atan2, cos, hypot, radians, round, sin } from './math.js';
 import { insideField, unit } from './movement.js';
+import { heading, type Step } from './play.js';
+import { brakingSpeed, cutLead, cutSpeed } from './route.js';
 import type { Player, Snap, Vec } from './state.js';
 import { hasBallWorkLeft } from './steps.js';
 
@@ -25,7 +27,17 @@ export function reachTime(
 		if (blockedExtra > 0 && full <= C.ARM_TACKLE_RADIUS + radius) return t;
 		t += Math.max(0, e.shedAt - s.t) + blockedExtra;
 	}
-	if (dist <= 0) return t;
+	return t + runTime(d, x, y, radius);
+}
+
+/** How long a man needs to get within a radius of a spot, once he has made up his mind. */
+export function runTime(d: Player, x: number, y: number, radius: number): number {
+	const dx = x - d.x;
+	const dy = y - d.y;
+	const full = hypot(dx, dy);
+	const dist = full - radius;
+	if (dist <= 0) return 0;
+	let t = 0;
 	const ux = dx / full;
 	const uy = dy / full;
 	let along = d.vx * ux + d.vy * uy;
@@ -134,10 +146,29 @@ function blockedPath(s: Snap, p: Player, x: number, y: number): boolean {
 }
 
 /** On a path: keeps to it, dodging a little, until it stops paying or somebody is in the way. `on` has no end point to reach. */
-export function followPath(s: Snap, p: Player, x: number, y: number, on = false): Vec | null {
+export function followPath(
+	s: Snap,
+	p: Player,
+	x: number,
+	y: number,
+	on = false,
+	next?: Step
+): Vec | null {
 	const [tx, ty] = insideField(s, x, y);
 	const [ux, uy, d] = unit(tx - p.x, ty - p.y);
-	if (!on && d < C.PATH_ARRIVE) return null;
+	// he slows down for a cut as he would on a route
+	let most = p.top;
+	let arrive = C.PATH_ARRIVE;
+	if (next?.op === 'to' || next?.op === 'go') {
+		const [nx, ny] =
+			next.op === 'go' ? heading(next.dir) : unit(s.ballX + next.x - tx, s.los + next.y - ty);
+		const cos = ux * nx + uy * ny;
+		const speed = cutSpeed(p, cos, C.PATH_CUT_ROOM);
+		const lead = cutLead(p, Math.min(speed, hypot(p.vx, p.vy)), cos);
+		arrive = Math.max(C.PATH_CUT_ARRIVE, lead);
+		most = Math.min(p.top, brakingSpeed(p, speed, d - cutLead(p, speed, cos)));
+	}
+	if (!on && d < arrive) return null;
 	if (!on && d < 3 && p.vx * ux + p.vy * uy < 0) return null; // dodged past it
 	if (d < 1e-6) return runFree(s, p);
 	if (p.y > s.los && uy < 0 && !on) return null; // never back for a point he has passed
@@ -184,7 +215,7 @@ export function followPath(s: Snap, p: Player, x: number, y: number, on = false)
 		const score = threatTime(s, px, py) + C.PATH_PULL * (hx * ux + hy * uy) + (py >= 0 ? 1 : 0);
 		if (score > bestScore) [bestScore, best] = [score, [hx, hy]];
 	}
-	return [best[0] * p.top, best[1] * p.top];
+	return [best[0] * most, best[1] * most];
 }
 
 /** How far upfield of the line a passer could get if he took off now. */

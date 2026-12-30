@@ -83,6 +83,7 @@
 
 	const CONDITIONS = [
 		['open', 'if open'],
+		['pressured', 'if pressured'],
 		['clear', 'if region clear'],
 		['always', 'no matter what']
 	] as const;

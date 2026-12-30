@@ -2,9 +2,10 @@
 
 import * as C from './constants.js';
 import { clamp, exp, hypot, log, pow, round } from './math.js';
-import { meetingTime, unit } from './movement.js';
-import { reachTime, runFree, scrambleGain } from './carrier.js';
+import { unit } from './movement.js';
+import { reachTime, runFree, runTime, scrambleGain } from './carrier.js';
 import { inBox, type PassStep } from './play.js';
+import { forecast } from './route.js';
 import { distance, type Ball, type Player, type Snap, type Vec } from './state.js';
 import { fromFirstBallStep } from './steps.js';
 import { knockLoose, recoverer } from './tackling.js';
@@ -18,10 +19,22 @@ interface Throw {
 	/** Nobody can bat it down on the way. */
 	clear: boolean;
 	lob: boolean;
+	/** He makes a cut while the ball is on its way. */
+	afterCut: boolean;
+	/** How fast he'll be going when it gets there. */
+	speed: number;
+	/** As far as the passer can throw it, the way he is moving. */
+	range: number;
 }
 
 const throwSpeed = (p: Player) => C.BALL_SPEED + C.BALL_SPEED_PER_ARMS * p.arms;
 const longestThrow = (p: Player) => C.MAX_THROW + C.MAX_THROW_PER_ARMS * p.arms;
+
+/** What is left of his arm when he is moving away from where he throws. */
+function armLeft(p: Player, x: number, y: number): number {
+	const [ux, uy] = unit(x - p.x, y - p.y);
+	return clamp(1 + C.ARM_PER_RETREAT * (p.vx * ux + p.vy * uy), 0.3, 1);
+}
 
 function heightAt(t: number, flight: number, f: number): number {
 	return (
@@ -48,32 +61,28 @@ export function ballAt(
 // --- is he open?
 
 /**
- * What a passer goes by: every defender, and the man he may throw to, where they were a moment ago and carried forward
- * from there. Puts them there while `look` runs.
+ * What a passer goes by: every defender where he was a moment ago, carried forward from there. Puts them there while
+ * `look` runs.
  */
-function asSeen<T>(s: Snap, p: Player, to: Player | null, look: () => T): T {
+function asSeen<T>(s: Snap, p: Player, look: () => T): T {
 	const lag = Math.max(0, C.SEE_LAG - C.SEE_LAG_PER_EYES * (p.eyes - 3));
 	if (lag <= 0) return look();
 	const now = s.history.length - 1;
-	const moved = to ? [...s.defense, to] : s.defense;
-	const real = moved.map((q) => [q.x, q.y, q.vx, q.vy]);
-	for (const q of moved) {
-		const late = q === to ? lag * C.SEE_LAG_MATE : lag;
-		const ticks = late / C.DT;
-		const i = Math.trunc(ticks);
-		const f = ticks - i;
-		const side = q === to ? 'offense' : 'defense';
-		const a = s.history[Math.max(0, now - i)][side];
-		const b = s.history[Math.max(0, now - i - 1)][side];
-		const k = (q === to ? q.index : q.index - s.size) * 4;
-		const mix = (j: number) => a[k + j] * (1 - f) + b[k + j] * f;
-		q.vx = mix(2);
-		q.vy = mix(3);
-		q.x = mix(0) + q.vx * late;
-		q.y = mix(1) + q.vy * late;
-	}
+	const real = s.defense.map((d) => [d.x, d.y, d.vx, d.vy]);
+	const ticks = lag / C.DT;
+	const i = Math.trunc(ticks);
+	const f = ticks - i;
+	const a = s.history[Math.max(0, now - i)].defense;
+	const b = s.history[Math.max(0, now - i - 1)].defense;
+	s.defense.forEach((d, n) => {
+		const mix = (j: number) => a[n * 4 + j] * (1 - f) + b[n * 4 + j] * f;
+		d.vx = mix(2);
+		d.vy = mix(3);
+		d.x = mix(0) + d.vx * lag;
+		d.y = mix(1) + d.vy * lag;
+	});
 	const answer = look();
-	moved.forEach((q, i) => ([q.x, q.y, q.vx, q.vy] = real[i]));
+	s.defense.forEach((d, n) => ([d.x, d.y, d.vx, d.vy] = real[n]));
 	return answer;
 }
 
@@ -95,13 +104,12 @@ function laneClear(s: Snap, p: Player, x: number, y: number, flight: number): bo
 	return true;
 }
 
-function throwAt(s: Snap, p: Player, to: Player, speed: number): Throw | null {
-	const flight = meetingTime(to.x, to.y, to.vx, to.vy, p.x, p.y, speed);
-	if (flight === null) return null;
-	const x = to.x + to.vx * flight;
-	const y = to.y + to.vy * flight;
-	let open =
-		x >= 0 && x <= s.width && y <= C.END_ZONE && hypot(x - p.x, y - p.y) <= longestThrow(p);
+function throwAt(s: Snap, p: Player, to: Player, speed: number, range: number): Throw | null {
+	const path = forecast(s, to);
+	const met = path.meet(p.x, p.y, speed);
+	if (!met) return null;
+	const { x, y, time: flight, from } = met;
+	let open = x >= 0 && x <= s.width && y <= C.END_ZONE && hypot(x - p.x, y - p.y) <= range;
 	if (open) {
 		const margin =
 			Math.max(
@@ -109,40 +117,54 @@ function throwAt(s: Snap, p: Player, to: Player, speed: number): Throw | null {
 				C.OPEN_MARGIN -
 					C.OPEN_MARGIN_PER_ARMS * (p.arms - 3) -
 					C.OPEN_MARGIN_PER_HANDS * (to.hands - 3)
-			) - s.forcing;
+			) +
+			C.OPEN_MARGIN_DEEP * Math.max(0, flight - C.DEEP_FLIGHT) -
+			s.forcing;
 		open = !s.defense.some((d) => reachTime(s, d, x, y, C.OPEN_CONTEST_RADIUS) < flight + margin);
 	}
 	if (open) {
 		// nobody standing between him and the ball either
-		const [ux, uy, yards] = unit(x - to.x, y - to.y);
+		const [ux, uy, yards] = unit(x - from[0], y - from[1]);
 		open =
 			yards <= 1 ||
 			!s.defense.some((d) => {
-				const rx = d.x - to.x;
-				const ry = d.y - to.y;
+				const rx = d.x - from[0];
+				const ry = d.y - from[1];
 				const along = rx * ux + ry * uy;
 				return (
 					0.3 < along && along < yards - 0.3 && Math.abs(rx * uy - ry * ux) < C.PATH_BLOCK_RADIUS
 				);
 			});
 	}
-	return { x, y, flight, open, clear: laneClear(s, p, x, y, flight), lob: false };
+	return {
+		x,
+		y,
+		flight,
+		open,
+		clear: laneClear(s, p, x, y, flight),
+		lob: false,
+		afterCut: path.cuts.some((k) => k * C.DT < flight),
+		speed: met.speed,
+		range
+	};
 }
 
 /** The throw he would make to a man right now: his hardest, over anyone in the lane, or a softer one that gains more. */
 function planThrow(s: Snap, p: Player, to: Player): Throw | null {
-	return asSeen(s, p, to, () => {
-		const top = throwSpeed(p);
-		let best = throwAt(s, p, to, top);
+	return asSeen(s, p, () => {
+		const arm = armLeft(p, to.x, to.y);
+		const top = throwSpeed(p) * arm;
+		const range = longestThrow(p) * arm;
+		let best = throwAt(s, p, to, top, range);
 		if (!best) return null;
 		if (!best.clear) {
-			const lob = throwAt(s, p, to, top * C.LOB);
+			const lob = throwAt(s, p, to, top * C.LOB, range);
 			if (lob?.clear) best = { ...lob, lob: true };
 			else best.open = false;
 		}
 		for (const speed of C.TOUCH_SPEEDS) {
 			if (speed >= top - 1) continue;
-			const soft = throwAt(s, p, to, speed);
+			const soft = throwAt(s, p, to, speed, range);
 			if (soft?.open && soft.clear && (!best.open || soft.y > best.y + C.TOUCH_GAIN)) best = soft;
 		}
 		return best;
@@ -150,19 +172,22 @@ function planThrow(s: Snap, p: Player, to: Player): Throw | null {
 }
 
 /** A toss to where he will be, level with the passer or behind him. */
-export function planBackward(p: Player, to: Player): Throw {
+export function planBackward(s: Snap, p: Player, to: Player): Throw {
 	const yards = distance(to, p);
 	const speed = Math.max(C.PITCH_SPEED, Math.min(throwSpeed(p), yards * 1.6));
-	const t = meetingTime(to.x, to.y, to.vx, to.vy, p.x, p.y, speed) ?? yards / speed;
-	const x = to.x + to.vx * t;
-	const y = Math.min(to.y + to.vy * t, p.y);
+	const met = forecast(s, to).meet(p.x, p.y, speed);
+	const x = met?.x ?? to.x;
+	const y = Math.min(met?.y ?? to.y, p.y);
 	return {
 		x,
 		y,
 		flight: Math.max(0.15, hypot(x - p.x, y - p.y) / speed),
 		open: true,
 		clear: true,
-		lob: false
+		lob: false,
+		afterCut: false,
+		speed: met?.speed ?? 0,
+		range: longestThrow(p)
 	};
 }
 
@@ -197,21 +222,21 @@ function backwardError(p: Player, yards: number): number {
 	);
 }
 
-export function throwBall(s: Snap, p: Player, to: Player, plan: Throw): void {
+export function throwBall(s: Snap, p: Player, to: Player, plan: Throw, hot = false): void {
 	let { x, y } = plan;
 	const { flight } = plan;
 	let yards = hypot(x - p.x, y - p.y);
 	const backward = y <= p.y + 1e-6;
-	if (!backward && yards > longestThrow(p)) {
+	if (!backward && yards > plan.range) {
 		// past his range, it comes down short
-		const k = longestThrow(p) / yards;
+		const k = plan.range / yards;
 		x = p.x + (x - p.x) * k;
 		y = p.y + (y - p.y) * k;
 		yards *= k;
 	}
 	let error = backward
 		? backwardError(p, yards)
-		: forwardError(p, yards, flight, hypot(to.vx, to.vy));
+		: forwardError(p, yards, flight, plan.speed) * (1 + C.ERROR_PER_SPEED * hypot(p.vx, p.vy));
 	let [ux, uy] = unit(x - p.x, y - p.y);
 	// a free man in his face throws him off, most of all one in the path of the ball
 	let pressured = false;
@@ -265,6 +290,7 @@ export function throwBall(s: Snap, p: Player, to: Player, plan: Throw): void {
 		arrivesAt: s.t + flight,
 		backward,
 		target: to,
+		afterCut: plan.afterCut,
 		passer: p,
 		reachedAt: new Map(),
 		batTried: new Set()
@@ -288,6 +314,7 @@ export function throwBall(s: Snap, p: Player, to: Player, plan: Throw): void {
 		open: plan.open,
 		lob: plan.lob,
 		pressured,
+		...(hot && { hot }),
 		off: round(off, 1),
 		crowd
 	});
@@ -318,7 +345,7 @@ function throwBackward(s: Snap, p: Player, step: PassStep): boolean {
 	const named = step.reads.map((r) => s.byId.get(r.to)!);
 	for (const q of step.any ? new Set([...named, ...s.offense]) : named) {
 		if (q === p || q.engaged || q.y > p.y) continue;
-		const plan = planBackward(p, q);
+		const plan = planBackward(s, p, q);
 		if (
 			s.defense.every(
 				(d) => hypot(d.x + d.vx * plan.flight - plan.x, d.y + d.vy * plan.flight - plan.y) > 2
@@ -329,6 +356,16 @@ function throwBackward(s: Snap, p: Player, step: PassStep): boolean {
 		}
 	}
 	return false;
+}
+
+/** A free defender this near, and he has to get rid of it as he is. */
+export const hurried = (s: Snap, p: Player, space = C.SET_SPACE) =>
+	s.defense.some((d) => !s.engagements.has(d.index) && distance(d, p) <= space);
+
+/** The ball is ready to go, and his feet are set unless there's no time for that. */
+function readyToThrow(s: Snap, p: Player): boolean {
+	if (s.t < s.heldSince + C.WINDUP - 1e-9) return false;
+	return hypot(p.vx, p.vy) <= C.SET_SPEED || hurried(s, p);
 }
 
 export function lookToPass(s: Snap, p: Player, step: PassStep): Vec | null {
@@ -346,10 +383,11 @@ export function lookToPass(s: Snap, p: Player, step: PassStep): Vec | null {
 		const back = q.y <= p.y;
 		if (s.thrown) {
 			if (!back) return s.t - p.startedAt <= 2 ? runFree(s, p) : null;
-			throwBall(s, p, q, planBackward(p, q));
+			throwBall(s, p, q, planBackward(s, p, q));
 			return null;
 		}
-		const plan = back ? planBackward(p, q) : p.y < s.los ? planThrow(s, p, q) : null;
+		if (!readyToThrow(s, p)) return [0, 0];
+		const plan = back ? planBackward(s, p, q) : p.y < s.los ? planThrow(s, p, q) : null;
 		if (plan) {
 			p.passer ||= !back;
 			throwBall(s, p, q, plan);
@@ -378,18 +416,20 @@ export function lookToPass(s: Snap, p: Player, step: PassStep): Vec | null {
 			s.forcing = C.PANIC_MARGIN;
 			let to: Player | null = null;
 			let plan: Throw | null = null;
-			for (const r of reads) {
+			let hot = false;
+			for (const r of reads.slice(0, m.read! + 1)) {
 				if (r.to === p.id) continue;
+				hot = r.pressured;
 				plan = planThrow(s, p, (to = s.byId.get(r.to)!));
 				if (plan?.open) break;
 			}
 			s.forcing = 0;
-			if (to && plan?.open) {
-				throwBall(s, p, to, plan);
+			if (to && plan?.open && readyToThrow(s, p)) {
+				throwBall(s, p, to, plan, hot);
 				return null;
 			}
 		}
-		if (rushed || lane) {
+		if (lane || (rushed && hurried(s, p, C.FLEE_RADIUS))) {
 			s.log({ type: 'scramble', who: p.index, why: rushed ? 'pressure' : 'lane' });
 			p.runningFree = true;
 			return runFree(s, p);
@@ -397,17 +437,26 @@ export function lookToPass(s: Snap, p: Player, step: PassStep): Vec | null {
 	}
 	// he works down his reads, and keeps the ones he has looked at in view
 	const openSince = (m.openSince ??= new Map());
+	const ready = readyToThrow(s, p);
+	const hurry = hurried(s, p);
+	const hot = hurried(s, p, C.HOT_SPACE);
+	let setting = false;
+	// a hot route takes none of his time while nobody is after him
+	const further = () => m.read! + 1 < reads.length || (step.any && m.read! < reads.length);
+	while (!hot && reads[m.read]?.pressured && further()) m.read++;
 	for (let i = 0; i <= m.read && i < reads.length; i++) {
-		const { to, clear } = reads[i];
+		const { to, clear, pressured } = reads[i];
 		if (to === p.id) continue;
+		if (pressured && !hot) {
+			openSince.delete(i);
+			continue;
+		}
 		const q = s.byId.get(to)!;
 		let plan: Throw | null = null;
 		if (clear) {
-			if (
-				!asSeen(s, p, null, () => s.defense.some((d) => inBox(d.x - s.ballX, d.y - s.los, clear)))
-			) {
+			if (!asSeen(s, p, () => s.defense.some((d) => inBox(d.x - s.ballX, d.y - s.los, clear)))) {
 				plan = planThrow(s, p, q);
-				if (plan && hypot(plan.x - p.x, plan.y - p.y) > longestThrow(p)) plan = null;
+				if (plan && hypot(plan.x - p.x, plan.y - p.y) > plan.range) plan = null;
 			}
 		} else {
 			plan = planThrow(s, p, q);
@@ -416,8 +465,9 @@ export function lookToPass(s: Snap, p: Player, step: PassStep): Vec | null {
 		if (!plan) openSince.delete(i);
 		else {
 			if (!openSince.has(i)) openSince.set(i, s.t);
-			if (s.t - openSince.get(i)! >= C.SEE_OPEN + s.beat - 1e-9) {
-				throwBall(s, p, q, plan);
+			setting = true;
+			if (ready && s.t - openSince.get(i)! >= C.SEE_OPEN + s.beat - 1e-9) {
+				throwBall(s, p, q, plan, pressured);
 				return null;
 			}
 		}
@@ -425,7 +475,7 @@ export function lookToPass(s: Snap, p: Player, step: PassStep): Vec | null {
 	if (m.read < reads.length) {
 		if (s.t - m.readAt! >= C.READ_DWELL) {
 			m.readAt = s.t;
-			if (m.read + 1 < reads.length || step.any) m.read++;
+			if (further()) m.read++;
 		}
 	} else if (step.any && s.t >= (m.anyCheckAt ?? 0)) {
 		m.anyCheckAt = s.t + 0.1;
@@ -437,19 +487,37 @@ export function lookToPass(s: Snap, p: Player, step: PassStep): Vec | null {
 			const plan = planThrow(s, p, q);
 			if (plan?.open) {
 				if (!since.has(q.index)) since.set(q.index, s.t);
-				if (s.t - since.get(q.index)! >= recognize - 1e-9 && (!best || plan.y > best.plan.y))
-					best = { to: q, plan };
+				if (s.t - since.get(q.index)! < recognize - 1e-9) continue;
+				setting = true;
+				if (!best || plan.y > best.plan.y) best = { to: q, plan };
 			} else since.delete(q.index);
 		}
-		if (best) {
+		if (best && ready) {
 			throwBall(s, p, best.to, best.plan);
 			return null;
 		}
 	}
-	return pocket(s, p);
+	// he has somebody: feet first, unless he is being chased
+	return setting && !hurry ? [0, 0] : pocket(s, p);
 }
 
 // --- the ball in the air
+
+/** Time to leave his route for the ball: he has made his cut, or has only just enough time to get there. */
+export function goesForBall(s: Snap, p: Player, b: Ball): boolean {
+	const read = s.t - b.thrownAt >= p.ballRead;
+	const x = read ? b.x : b.aimX;
+	const y = read ? b.y : b.aimY;
+	const [ux, uy, yards] = unit(x - p.x, y - p.y);
+	const speed = hypot(p.vx, p.vy);
+	if (
+		yards < 0.5 ||
+		(speed > 2 && p.vx * ux + p.vy * uy > 0.94 * speed) ||
+		runTime(p, x, y, 0.2) + C.DT >= b.arrivesAt - s.t
+	)
+		b.afterCut = false;
+	return !b.afterCut;
+}
 
 export function runUnderBall(s: Snap, p: Player, b: Ball): Vec {
 	const read = s.t - b.thrownAt >= p.ballRead;
@@ -478,6 +546,7 @@ function intercept(s: Snap, d: Player, x: number, y: number, tipped = false): tr
 		x: round(x, 1),
 		y: round(y, 1)
 	});
+	s.taker = d;
 	return s.finish('interception', null, x, y);
 }
 
@@ -494,6 +563,8 @@ function looseBall(s: Snap, p: Player, x: number, y: number, why: string, by?: P
 			why,
 			...at
 		});
+		s.taker = q;
+		s.loose = true;
 		return s.finish('fumble', null, x, y);
 	}
 	s.log({ type: 'bobble', who: p.index, why, recovered: q.index, ...at });
@@ -622,7 +693,7 @@ function catchChance(r: Player, b: Ball): number {
 }
 
 function catchBall(s: Snap, r: Player, b: Ball): boolean {
-	s.holder = r;
+	s.give(r);
 	s.caught = true;
 	s.caughtAt = s.t;
 	s.catcher = r;
@@ -670,7 +741,7 @@ function landBackward(s: Snap, b: Ball): boolean {
 		Math.max(0.002, C.PITCH_DROP - C.PITCH_DROP_PER_HANDS * (r.hands - 3)) *
 		(1 + gapTo(r) / r.catchRadius);
 	if (s.rng.random() < drop) return looseBall(s, r, x, y, 'dropped');
-	s.holder = r;
+	s.give(r);
 	s.handedOff = true;
 	s.log({ type: 'caught pitch', by: r.index, x: round(r.x, 1), y: round(r.y, 1) });
 	return false;

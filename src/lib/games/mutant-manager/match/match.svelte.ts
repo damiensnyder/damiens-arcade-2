@@ -11,6 +11,7 @@ import { linesOf } from '../plays/routes.js';
 import {
 	AWAY,
 	HOME,
+	isLastChance,
 	START,
 	newGame,
 	newSeed,
@@ -26,7 +27,7 @@ import {
 	type Team
 } from '../sim/game.js';
 import type { Met } from '../sim/coordinator.js';
-import { logSnap, type Drive } from '../sim/log.js';
+import { logSnap, type Drive, type LoggedSnap } from '../sim/log.js';
 import type { PlayerId, RawPlay } from '../sim/play.js';
 import type { SnapResult } from '../sim/result.js';
 import { ask } from '../worker/client.svelte.js';
@@ -426,7 +427,8 @@ export class Match {
 			defensePlay,
 			flipped,
 			yardsToGo: data.yardsToGo,
-			seed
+			seed,
+			returns: this.returns && !isLastChance({ ...data, rules: this.rules })
 		};
 		const result = await this.wait(ask('snap', question).answer);
 		if (!result) return;
@@ -445,6 +447,9 @@ export class Match {
 		this.to('live');
 	}
 
+	/** Whether a turnover goes on with a return. */
+	protected returns = true;
+
 	private whistle(): void {
 		const { data, offense } = this;
 		const { result, taped } = this.snapped!;
@@ -456,14 +461,23 @@ export class Match {
 		this.log = logSnap(this.log, before, result, summary, data.score, name);
 		this.score = [...data.score];
 		this.touchdowns = data.touchdowns.map((men) => [...men]) as Pair<number[]>;
-		const { last, points } = summary;
-		if (points > 0) this.scorer = { team: offense, man: last!, points };
-		this.result = resultText(this.log.at(-1)!.snaps.at(-1)!, {
-			offense: this.teams[offense].name,
-			defense: this.teams[other(offense)].name,
-			mine: this.attacking
-		});
+		let team = offense;
+		let end = summary;
+		for (; end.then; end = end.then) team = other(team);
+		if (end.points > 0) this.scorer = { team, man: end.last!, points: end.points };
+		this.result = this.tell(this.log.at(-1)!.snaps.at(-1)!, team);
 		this.to('dead');
+	}
+
+	private tell(
+		snap: Pick<LoggedSnap, 'outcome' | 'points' | 'yards' | 'down' | 'returned'>,
+		team: Team
+	): string {
+		return resultText(snap, {
+			offense: this.teams[team].name,
+			defense: this.teams[other(team)].name,
+			mine: team === this.mine
+		});
 	}
 
 	protected next(): void {
@@ -511,7 +525,15 @@ export class Match {
 				break;
 			}
 			case 'live':
-				if (stadium.playback!.over) this.whistle();
+				if (stadium.over) this.whistle();
+				else if (stadium.playback!.over) {
+					// the ball has changed hands, and there's more to see
+					const { outcome } = stadium.playback!.result;
+					this.result = this.tell(
+						{ outcome, points: 0, yards: 0, down: 1 },
+						stadium.offense === this.seat(this.offense) ? this.offense : other(this.offense)
+					);
+				}
 				break;
 			case 'dead':
 				if (stadium.playback!.after > (this.scorer ? CELEBRATE : REST)) this.next();
@@ -615,6 +637,7 @@ interface Raws {
 
 /** The player gets the ball until they score, and then has to stop Mack once. */
 export class Lesson extends Match {
+	protected returns = false;
 	defending = $state(false);
 	again = $state(false);
 

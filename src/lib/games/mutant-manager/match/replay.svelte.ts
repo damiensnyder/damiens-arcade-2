@@ -8,7 +8,7 @@ import type { Career } from '../career/types.js';
 import { Stadium } from '../field/stadium.js';
 import type { Mutant } from '../parts.js';
 import { HOME, newGame, other, recordSnap, type Pair, type TapedSnap } from '../sim/game.js';
-import { logSnap, type Drive } from '../sim/log.js';
+import { isTaped, logSnap, type Drive } from '../sim/log.js';
 import type { SnapResult } from '../sim/result.js';
 import { ask } from '../worker/client.svelte.js';
 import { downText, resultText } from './words.js';
@@ -29,9 +29,12 @@ export class Replay {
 	rate = $state(RATES[0]);
 	/** Whether the snap on the field is over. */
 	over = $state(false);
+	/** The other team has taken the ball. */
+	private returned = $state(false);
 	broken = $state(false);
 	/** As far as the tape has been read. */
 	log = $state.raw<Drive[]>([]);
+	private drives: number;
 	private results = $state.raw<SnapResult[]>([]);
 	private scores: Pair<number>[] = [];
 	private stopped = false;
@@ -42,6 +45,7 @@ export class Replay {
 	) {
 		const played = career.games[fixture.key];
 		this.tape = unpackTape(played.tape);
+		this.drives = played.drives[0].length + played.drives[1].length;
 		this.teams = [fixture.home, fixture.away].map((name, i) => {
 			const squad = squadOf(career, name);
 			const mutants = unpackLevels(played.levels[i]).map((levels, man) => ({
@@ -62,8 +66,10 @@ export class Replay {
 
 	/** Runs the whole tape, in order, while the first snaps are already being watched. */
 	private async read(): Promise<void> {
-		const { career, teams, tape } = this;
+		const { career, teams, tape, drives } = this;
 		const game = newGame(career.size);
+		// the rules it was played by aren't on tape, but how many drives it had is
+		const isOver = () => game.drives[0].length + game.drives[1].length >= drives;
 		try {
 			for (const snap of tape) {
 				const plays = tapedPlays(career, snap);
@@ -75,7 +81,8 @@ export class Replay {
 					defensePlay: plays.D,
 					flipped: snap.flipped,
 					yardsToGo: snap.yardsToGo,
-					seed: snap.seed
+					seed: snap.seed,
+					returns: true
 				}).answer;
 				if (this.stopped) return;
 				Object.assign(game, {
@@ -83,7 +90,9 @@ export class Replay {
 					down: snap.down,
 					yardsToGo: snap.yardsToGo
 				});
-				const summary = recordSnap(game, result, snap, null);
+				const summary = recordSnap(game, result, snap, null, isOver);
+				if (!summary.then) delete result.then;
+				else if (!summary.then.then) delete result.then!.then;
 				this.log = logSnap(this.log, snap, result, summary, game.score);
 				this.scores.push([...game.score]);
 				this.results = [...this.results, result];
@@ -111,9 +120,11 @@ export class Replay {
 	private tick(): number {
 		const { playback } = this.stadium;
 		if (!playback) return 1;
-		this.over = playback.over;
+		this.over = this.stadium.over;
+		this.returned = this.stadium.returning;
 		if (!this.playing) return 0;
-		if (playback.after > PAUSE && this.at + 1 < this.tape.length) this.goTo(this.at + 1);
+		if (this.over && playback.after > PAUSE && this.at + 1 < this.tape.length)
+			this.goTo(this.at + 1);
 		return this.rate;
 	}
 
@@ -143,18 +154,26 @@ export class Replay {
 	}
 	/** Of each team, from 1. */
 	get drive(): number {
-		const starts = this.tape.slice(0, this.at + 1).filter((s) => s.down === 1).length;
-		return Math.ceil(starts / 2);
+		let left = this.at;
+		const i = this.log.findIndex((d) => (left -= d.snaps.filter(isTaped).length) < 0);
+		return i < 0 ? Math.max(1, Math.ceil(this.log.length / 2)) : Math.ceil((i + 1) / 2);
 	}
+	/** The snap on the field, and any returns after it. */
 	private get logged() {
-		return this.log.flatMap((d) => d.snaps)[this.at];
+		const all = this.log.flatMap((d) => d.snaps);
+		const starts = all.flatMap((s, i) => (isTaped(s) ? [i] : []));
+		const from = starts[this.at];
+		return from === undefined ? [] : all.slice(from, starts[this.at + 1]);
 	}
 	get title(): string {
-		return this.over && this.logged ? resultText(this.logged) : downText(this.tape[this.at]);
+		const { logged } = this;
+		if (this.over && logged.length) return resultText(logged.at(-1)!);
+		if (this.returned && logged.length > 1) return resultText(logged[0]);
+		return downText(this.tape[this.at]);
 	}
 	get scorer(): string {
-		const { logged } = this;
-		if (!this.over || !logged || logged.points <= 0) return '';
-		return `No. ${logged.last! + 1}, +${logged.points}`;
+		const end = this.logged.at(-1);
+		if (!this.over || !end || end.points <= 0) return '';
+		return `No. ${end.last! + 1}, +${end.points}`;
 	}
 }

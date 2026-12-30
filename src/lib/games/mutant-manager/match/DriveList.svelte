@@ -1,6 +1,6 @@
 <!-- Every drive of a game, and every snap in it. -->
 <script lang="ts">
-	import type { Drive } from '../sim/log.js';
+	import { isTaped, type Drive } from '../sim/log.js';
 	import type { Team } from '../sim/game.js';
 	import type { Kit } from '../ui/colors.js';
 	import { number, score } from '../ui/text.js';
@@ -19,10 +19,16 @@
 	let { drives, left, names, kits, at = null, onpick }: Props = $props();
 
 	const signed = (v: number) => (Math.round(v) > 0 ? '+' : '') + number(Math.round(v));
-	/** How many snaps came before each drive. */
+	/** How many snaps came before each drive. A return belongs to the snap before it. */
 	const before = $derived.by(() => {
 		let n = 0;
-		return new Map(drives.map((d) => [d, (n += d.snaps.length) - d.snaps.length]));
+		return new Map(
+			drives.map((d, i) => {
+				const first = n;
+				n += d.snaps.filter(isTaped).length;
+				return [d, { i, first: d.snaps[0]?.returned ? first - 1 : first }];
+			})
+		);
 	});
 	/** While a game goes on, the last drive comes first. */
 	const shown = $derived(onpick ? drives : drives.toReversed());
@@ -39,9 +45,9 @@
 </script>
 
 <div class="scrolls" bind:this={list}>
-	{#each shown as drive (before.get(drive))}
+	{#each shown as drive (before.get(drive)?.i)}
 		{@const seat = drive.offense === left ? 0 : 1}
-		{@const first = before.get(drive)!}
+		{@const { first } = before.get(drive)!}
 		<section>
 			<h3>
 				<i style:background={kits[seat].tile} style:color={kits[seat].onTile}>{names[seat]}</i>

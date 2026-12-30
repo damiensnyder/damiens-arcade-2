@@ -1,5 +1,6 @@
 <!-- Points by drive, who did what, and the replay. -->
 <script lang="ts">
+	import { canReplay } from '../../career/games.js';
 	import { squadOf } from '../../career/season.js';
 	import type { Career, Fixture, PlayedGame } from '../../career/types.js';
 	import { statOf, type Stat } from '../../sim/box.js';
@@ -84,7 +85,9 @@
 			{/each}
 		</ul>
 	{/each}
-	<a href="/mutant-manager/career/{career.id}/replay/{id}">Watch</a>
+	{#if canReplay(played)}
+		<a href="/mutant-manager/career/{career.id}/replay/{id}">Watch</a>
+	{/if}
 </div>
 
 <style>

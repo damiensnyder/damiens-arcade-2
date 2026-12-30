@@ -66,6 +66,7 @@ function careerSchema(size: TeamSize) {
 			.string()
 			.max(2e5)
 			.regex(/^[\d.,;]*$/),
+		engine: whole.optional(),
 		levels: pair(
 			z
 				.string()

@@ -5,12 +5,13 @@ import { lockUp, isLooking, moveBlocks, shedBlocks } from './blocking.js';
 import * as C from './constants.js';
 import { defenseMove } from './defense.js';
 import { clamp, hypot, round } from './math.js';
-import { unit } from './movement.js';
 import { offenseMove } from './offense.js';
 import { ballAt, batBall, landBall } from './passing.js';
 import { PlayError, centerOf, type Play } from './play.js';
 import type { SnapResult } from './result.js';
 import { Rng } from './rng.js';
+import { turnOver } from './returns.js';
+import { DEEPEST, spaceOut } from './spots.js';
 import { Player, Snap, type Picture, type Vec } from './state.js';
 import { hasBallWorkLeft } from './steps.js';
 import { tackle } from './tackling.js';
@@ -46,43 +47,12 @@ function lineUp(s: Snap, { offense, defense, offensePlay, defensePlay }: SnapSet
 		const from =
 			p.from === null ? s.ballX : p.from === 'snap' ? s.snapTaker.x : s.offense[p.from - 1].x;
 		const x = clamp(from + p.x, 0.5, s.width - 0.5);
-		const y = Math.min(s.los + Math.max(p.y, C.DEFENSE_MIN_Y), C.END_ZONE - 0.5);
+		const y = Math.min(s.los + Math.max(p.y, C.DEFENSE_MIN_Y), DEEPEST);
 		const d = new Player(s.size + i, 'D', p.id, defense[i], x, y);
 		d.queue = [...p.steps];
 		return d;
 	});
 	s.players = [...s.offense, ...s.defense];
-}
-
-/** Moves men who stand too close together apart, sideways, so nobody changes depth. */
-function spaceOut(s: Snap): void {
-	for (let pass = 0; pass < 60; pass++) {
-		let moved = false;
-		s.players.forEach((a, i) => {
-			for (const b of s.players.slice(i + 1)) {
-				const teammates = a.side === b.side;
-				const gap = teammates ? C.TEAMMATE_GAP : 2 * C.RADIUS;
-				let [ux, , d] = unit(b.x - a.x, b.y - a.y);
-				if (d >= gap - 1e-6) continue;
-				if (teammates) {
-					ux = b.x - a.x < -1e-9 ? -1 : 1;
-					if ((a.x <= 0.5 + 1e-6 && ux < 0) || (a.x >= s.width - 0.5 - 1e-6 && ux > 0)) ux = -ux;
-				} else if (d < 1e-9) ux = 1;
-				const push = (gap - d) / 2 + 1e-3;
-				a.x -= ux * push;
-				b.x += ux * push;
-				moved = true;
-			}
-		});
-		for (const p of s.players) {
-			p.x = clamp(p.x, 0.5, s.width - 0.5);
-			p.y =
-				p.side === 'O'
-					? Math.min(p.y, s.los + C.OFFENSE_MAX_Y)
-					: Math.max(p.y, s.los + C.DEFENSE_MIN_Y);
-		}
-		if (!moved) return;
-	}
 }
 
 function prepare(s: Snap, setup: SnapSetup): void {
@@ -99,13 +69,14 @@ function prepare(s: Snap, setup: SnapSetup): void {
 		p.lag = p.lagTicks * C.DT;
 	}
 	s.beat = s.rng.random() * C.PASS_BEAT;
-	spaceOut(s);
+	spaceOut(s.players, s.width, s.los);
 	s.offenseStart = s.offense.map((p): Vec => [p.x, p.y]);
 	s.defenseStart = s.defense.map((p): Vec => [p.x, p.y]);
 	s.center = s.byId.get(center.id)!;
 	s.snapFrom = s.offenseStart[s.center.index];
 	s.snapAt = center.distance / C.SNAP_SPEED;
 	s.holder = s.snapTaker;
+	s.heldSince = s.snapAt + C.SNAP_SECURE;
 	s.order = s.offense.map((p) => p.index).sort((a, b) => s.offense[a].x - s.offense[b].x || a - b);
 	s.counted = s.offense.map(
 		(p) =>
@@ -267,6 +238,7 @@ function move(s: Snap): void {
 		return tooDeep && v[1] < 0 ? [v[0], 0] : v;
 	});
 	s.defense.forEach((d, i) => wanted.push(defenseMove(s, d, seen[i])));
+	for (const p of s.players) if (p.downUntil > s.t) [p.vx, p.vy, wanted[p.index]] = [0, 0, [0, 0]];
 	for (const p of s.players)
 		if (!p.engaged && !s.engagements.has(p.index)) accelerate(s, p, wanted[p.index]);
 	moveBlocks(s);
@@ -298,6 +270,7 @@ function atTheLines(s: Snap): boolean {
 		return s.finish('td', h);
 	}
 	if (h.y < -(C.FIELD_LENGTH + C.END_ZONE)) {
+		if (s.takenAt) return s.finish('out_of_bounds', h);
 		s.log({ type: 'safety', carrier: h.index, ...at });
 		return s.finish('safety', h);
 	}
@@ -336,35 +309,59 @@ function step(s: Snap): boolean {
 	return false;
 }
 
-/** Plays it out. `record` off leaves out the frames, for games nobody watches. */
-export function runSnap(setup: SnapSetup, record = true): SnapResult {
-	const s = new Snap(setup.size, setup.yardsToGo, setup.rng);
-	prepare(s, setup);
+/** Plays it out from here. */
+function play(s: Snap, record: boolean): Pick<SnapResult, 'frames' | 'holders'> {
 	const frames: (number | null)[][] = [];
 	const holders: (number | null)[] = [];
 	const shoot = () => {
 		if (record) frames.push(frame(s));
 		holders.push(s.holder?.index ?? null);
 	};
-	do {
-		s.history.push(takePicture(s));
-		if (s.tick % C.RECORD_EVERY === 0) shoot();
-	} while (!step(s));
+	if (!s.result)
+		do {
+			s.history.push(takePicture(s));
+			if (s.tick % C.RECORD_EVERY === 0) shoot();
+		} while (!step(s));
 	shoot();
+	return { frames, holders };
+}
+
+function resultOf(
+	s: Snap,
+	setup: Pick<SnapSetup, 'offense' | 'defense'>,
+	record: boolean,
+	returns: boolean
+): SnapResult {
+	const from = s.takenAt?.[1] ?? s.los;
+	const seen = play(s, record);
 	const { outcome, y } = s.result!;
 	const end =
 		outcome === 'td' ? 0 : outcome === 'safety' ? C.FIELD_LENGTH : Math.min(C.FIELD_LENGTH - 1, -y);
 	const gained =
 		outcome === 'incomplete' || outcome === 'interception' || outcome === 'fumble'
 			? 0
-			: setup.yardsToGo - end;
-	return {
+			: -from - end;
+	const result: SnapResult = {
 		men: s.players.map((p) => ({ side: p.side, id: p.id })),
-		frames,
-		holders,
+		...seen,
 		events: s.events,
 		outcome,
 		yards: round(gained, 2),
-		los: s.los
+		los: from
 	};
+	if (!s.taker) return result;
+	result.taker = s.taker.index;
+	if (!returns) return result;
+	const turned = { offense: setup.defense, defense: setup.offense };
+	return { ...result, then: resultOf(turnOver(s, setup), turned, record, returns) };
+}
+
+/**
+ * Plays it out. `record` off leaves out the frames, for games nobody watches. With `returns` a turnover isn't the end:
+ * the other team runs with it.
+ */
+export function runSnap(setup: SnapSetup, record = true, returns = false): SnapResult {
+	const s = new Snap(setup.size, setup.yardsToGo, setup.rng);
+	prepare(s, setup);
+	return resultOf(s, setup, record, returns);
 }

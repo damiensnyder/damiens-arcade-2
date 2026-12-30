@@ -5,6 +5,7 @@ import { clamp, hypot, round } from './math.js';
 import { unit } from './movement.js';
 import { isLooking } from './blocking.js';
 import { distance, type Player, type Snap } from './state.js';
+import { hasPassLeft } from './steps.js';
 
 const indexes = (players: Player[]) => players.map((p) => p.index);
 const bestPecs = (players: Player[]) =>
@@ -48,6 +49,7 @@ function withinReach(s: Snap, h: Player): Player[] {
 	// a man who is being blocked can still get an arm out, but not at a passer or behind the line at the man who took the snap
 	const armTackles = !(h.passer && !s.thrown) && !(isSnapTaker && behindLine);
 	return s.defense.filter((d) => {
+		if (d.downUntil > s.t) return false;
 		const blocked = s.engagements.has(d.index);
 		if (blocked && !armTackles) return false;
 		let reach = blocked ? Math.min(d.reach, C.ENGAGED_TACKLE_REACH) : d.reach;
@@ -79,7 +81,7 @@ function sideMiss(h: Player, d: Player): number {
 }
 
 function bringDown(s: Snap, h: Player, by: Player[], fresh: Player[]): true {
-	const sack = h.passer && !s.thrown && h.y < s.los;
+	const sack = (h.passer || (isLooking(s, h) && hasPassLeft(h))) && !s.thrown && h.y < s.los;
 	const at = { x: round(h.x, 1), y: round(h.y, 1) };
 	s.log({ type: sack ? 'sack' : 'tackle', carrier: h.index, by: indexes(by), ...at });
 	const d = bestPecs(fresh);
@@ -100,7 +102,12 @@ function bringDown(s: Snap, h: Player, by: Player[], fresh: Player[]): true {
 			...(!lost && { own: true }),
 			...at
 		});
-		if (lost) return s.finish('fumble', null, h.x, h.y);
+		if (lost) {
+			s.taker = q;
+			s.loose = true;
+			s.fallen = new Set([h, ...by]);
+			return s.finish('fumble', null, h.x, h.y);
+		}
 	}
 	return s.finish(sack ? 'sack' : 'tackle', h);
 }

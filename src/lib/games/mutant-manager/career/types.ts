@@ -23,6 +23,8 @@ export interface PlayedGame {
 	drives: Pair<number[]>;
 	/** Every snap, for the replay (career/tape.ts). */
 	tape: string;
+	/** Which version of the simulator it was played with (ENGINE). The first one didn't write it down. */
+	engine?: number;
 	/** Both teams' levels at the time, as digits. */
 	levels: Pair<string>;
 }

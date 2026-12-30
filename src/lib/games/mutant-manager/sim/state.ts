@@ -6,6 +6,7 @@ import * as C from './constants.js';
 import type { SnapEvent, Outcome } from './result.js';
 import { hypot, round } from './math.js';
 import type { BlockStep, PlayerId, Step } from './play.js';
+import type { Forecast } from './route.js';
 import type { Rng } from './rng.js';
 
 /** A velocity or a spot. */
@@ -26,6 +27,8 @@ export interface StepMemory {
 	anyOpenSince?: Map<number, number>;
 	scrambleCheckAt?: number;
 	anyCheckAt?: number;
+	/** Faking a handoff: how far off his man was a moment ago. */
+	fakeGap?: number;
 	/** Finding open space. */
 	openCheckAt?: number;
 	openSpot?: Vec;
@@ -63,6 +66,10 @@ export class Player {
 	startedAt = 0;
 	memory: StepMemory = {};
 
+	/** Where the line he is running along starts, and the last point he ran through. */
+	legFrom: Vec | null = null;
+	cutAt: Vec | null = null;
+
 	/** Running with the ball, wherever there is room. */
 	runningFree = false;
 	/** Has looked to throw on this play. */
@@ -77,6 +84,8 @@ export class Player {
 	/** Defender: chasing the ball for the rest of the play, and since when he has seen a run. */
 	pursuing = false;
 	runSeenAt: number | null = null;
+	/** On the ground until then. */
+	downUntil = -1;
 
 	constructor(
 		readonly index: number,
@@ -131,6 +140,8 @@ export interface Ball {
 	arrivesAt: number;
 	backward: boolean;
 	target: Player;
+	/** He finishes a cut before he goes to get it. */
+	afterCut: boolean;
 	passer: Player;
 	/** When each player got within reach of where it comes down. */
 	reachedAt: Map<number, number>;
@@ -206,6 +217,8 @@ export class Snap {
 	defenseStart: Vec[] = [];
 
 	holder: Player | null = null;
+	/** Since when he has had hold of it. */
+	heldSince = 0;
 	snapTaker!: Player;
 	center!: Player;
 	snapFrom: Vec = [0, 0];
@@ -241,8 +254,19 @@ export class Snap {
 		of: new Map<number, Giver | null>()
 	};
 
+	/** Where the passer expects his men to be. */
+	forecasts = new Map<number, { tick: number; path: Forecast }>();
+
 	/** Whether the offense blocks for a runner, as of a tick. */
 	leading = { tick: -1, now: false };
+
+	/** Who took the ball from the offense, and who went down with the man who lost it. */
+	taker: Player | null = null;
+	fallen = new Set<Player>();
+	/** He got it off the ground, and not out of the air. */
+	loose = false;
+	/** On a return: where it began. */
+	takenAt: Vec | null = null;
 
 	history: Picture[] = [];
 	order: number[] = [];
@@ -263,6 +287,11 @@ export class Snap {
 
 	log(event: SnapEvent extends infer E ? (E extends unknown ? Omit<E, 't'> : never) : never): void {
 		this.events.push({ t: round(this.t, 2), ...event } as SnapEvent);
+	}
+
+	give(p: Player): void {
+		this.holder = p;
+		this.heldSince = this.t;
 	}
 
 	/** The picture a player acts on. */
@@ -309,6 +338,14 @@ export class Snap {
 			carrier?.side === 'O' &&
 			y < -C.FIELD_LENGTH
 		) {
+			const [fromX, fromY] = this.takenAt ?? [0, 0];
+			if (this.takenAt && fromY < C.MOMENTUM - C.FIELD_LENGTH) {
+				const touchback = fromY < -C.FIELD_LENGTH;
+				this.result = touchback
+					? { outcome: 'touchback', carrier, x: fromX, y: -C.TOUCHBACK }
+					: { outcome: 'tackle', carrier, x: fromX, y: fromY };
+				return true;
+			}
 			if (outcome === 'sack' || outcome === 'tackle')
 				this.log({ type: 'safety', carrier: carrier.index, x: round(x, 1), y: round(y, 1) });
 			outcome = 'safety';
