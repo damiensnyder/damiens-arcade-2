@@ -135,9 +135,18 @@ function holds(s: Snap, p: Player, c: Condition): boolean {
 	return inBox(others[k][0] - ox, others[k][1] - oy, c.box);
 }
 
+/** The steps to come, with options settled the way things look now. */
+export function outlook(s: Snap, p: Player, steps: readonly Step[]): readonly Step[] {
+	for (let first = steps[0]; first?.op === 'if'; first = steps[0])
+		steps = [...(holds(s, p, first.cond) ? first.then : first.else), ...steps.slice(1)];
+	return steps;
+}
+
 function start(s: Snap, p: Player, step: Step): void {
 	p.current = step;
 	p.startedAt = s.t;
+	p.legFrom = null;
+	if (step.op !== 'to' && step.op !== 'go') p.cutAt = null;
 	p.memory = {};
 }
 

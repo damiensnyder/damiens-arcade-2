@@ -74,7 +74,7 @@ export function linesOf(m: PlayModel): Lines {
 					end = 'block';
 					break;
 				case 'pass':
-					out.star ??= s.reads[0]?.to ?? null;
+					out.star ??= (s.reads.find((r) => r.cond !== 'pressured') ?? s.reads[0])?.to ?? null;
 					break;
 				case 'handoff':
 					if (!s.to || s.fake) break;

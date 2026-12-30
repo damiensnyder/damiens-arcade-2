@@ -5,10 +5,18 @@ import { clearOut, followPath, runFree } from './carrier.js';
 import { block, climb, leadBlock, release, setUpToLead } from './blocking.js';
 import { clamp, hypot, round } from './math.js';
 import { STILL, seek, settle, unit } from './movement.js';
-import { lookToPass, planBackward, runUnderBall, throwBall } from './passing.js';
+import {
+	goesForBall,
+	hurried,
+	lookToPass,
+	planBackward,
+	runUnderBall,
+	throwBall
+} from './passing.js';
 import { heading, type Step } from './play.js';
+import { runOn, runTo } from './route.js';
 import { distance, type Player, type Snap, type Vec } from './state.js';
-import { giverOf, hasBallWorkLeft, runSteps } from './steps.js';
+import { giverOf, hasBallWorkLeft, outlook, runSteps } from './steps.js';
 
 /** Somebody is running with it for good, so everyone else blocks for him. Settled once a tick, the first time it matters. */
 function leadBlocking(s: Snap): boolean {
@@ -93,14 +101,22 @@ function act(s: Snap, p: Player, step: Step): Vec | null {
 	}
 	switch (step.op) {
 		case 'to':
+			// no time to finish his drop
+			if (
+				mine &&
+				s.t >= s.heldSince &&
+				p.queue[0]?.op === 'pass' &&
+				!s.caught &&
+				hurried(s, p, C.DROP_SPACE)
+			)
+				return null;
 			return mine && s.t >= s.snapAt && isRunner(s, p)
-				? followPath(s, p, s.ballX + step.x, s.los + step.y)
-				: seek(s, p, s.ballX + step.x, s.los + step.y, step.stop);
+				? followPath(s, p, s.ballX + step.x, s.los + step.y, false, outlook(s, p, p.queue)[0])
+				: runTo(s, p, step, outlook(s, p, p.queue)[0]);
 		case 'go': {
+			if (!mine || !isRunner(s, p)) return runOn(p, step.dir);
 			const [ux, uy] = heading(step.dir);
-			return mine && isRunner(s, p)
-				? followPath(s, p, p.x + 10 * ux, p.y + 10 * uy, true)
-				: [ux * p.top, uy * p.top];
+			return followPath(s, p, p.x + 10 * ux, p.y + 10 * uy, true);
 		}
 		case 'wait':
 			return s.t >= step.until - 1e-9 ? null : STILL;
@@ -150,7 +166,7 @@ function act(s: Snap, p: Player, step: Step): Vec | null {
 			}
 			if (waited > 2.5) return null;
 			if (gap <= C.HANDOFF_RANGE && (p.y < s.los || to.y <= p.y + 1e-6)) {
-				s.holder = to;
+				s.give(to);
 				s.handedOff = true;
 				s.handedFrom = { player: p, at: s.t };
 				s.log({
@@ -168,7 +184,7 @@ function act(s: Snap, p: Player, step: Step): Vec | null {
 			const to = s.byId.get(step.to)!;
 			if (!mine || to === p || (s.thrown && !s.caught) || s.t - p.startedAt > 2) return null;
 			if (to.y <= p.y) {
-				throwBall(s, p, to, planBackward(p, to));
+				throwBall(s, p, to, planBackward(s, p, to));
 				return null;
 			}
 			return s.caught ? runFree(s, p) : STILL;
@@ -176,10 +192,14 @@ function act(s: Snap, p: Player, step: Step): Vec | null {
 		case 'fake': {
 			const to = s.byId.get(step.to)!;
 			if (!mine || to === p || s.thrown) return null;
-			const y = Math.min(to.y, s.los - 1);
+			// he never steps up to the line or runs after his man: once the man is going away, the fake is made
+			const y = Math.min(to.y, p.y);
+			const gap = distance(to, p);
 			const near = hypot(to.x - p.x, y - p.y) <= C.HANDOFF_RANGE;
 			const waited = s.t - p.startedAt;
-			if ((near && waited >= C.FAKE_MESH) || waited > 2) {
+			const leaving = gap > (p.memory.fakeGap ?? gap) + 1e-6;
+			p.memory.fakeGap = gap;
+			if (((near || leaving) && waited >= C.FAKE_MESH) || waited > 2) {
 				s.fakeUntil = s.t + C.FAKE_SHOWS;
 				s.fakeTo = to;
 				p.passer = true;
@@ -235,7 +255,10 @@ export function offenseMove(s: Snap, p: Player): Vec {
 		release(s, p);
 		p.current = null;
 	}
-	if (s.ball?.inAir && s.ball.target === p) return runUnderBall(s, p, s.ball);
+	if (s.ball?.inAir && s.ball.target === p) {
+		if (s.ball.afterCut && !goesForBall(s, p, s.ball)) return runSteps(s, p, doStep, () => STILL);
+		return runUnderBall(s, p, s.ball);
+	}
 	if (h === p && p.runningFree) return runFree(s, p);
 	const from = s.handedFrom;
 	if (h && h !== p && from?.player === p && s.t - from.at < C.CLEAR_OUT_TIME) return clearOut(p, h);

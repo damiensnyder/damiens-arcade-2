@@ -44,10 +44,7 @@
 			outcome,
 			yards,
 			down: 1,
-			yardsToGo: practice.yardsToGo,
-			points: outcome === 'td' ? 1 : 0,
-			pass: false,
-			last: null
+			points: outcome === 'td' ? 1 : 0
 		});
 	});
 

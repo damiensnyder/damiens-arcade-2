@@ -35,7 +35,8 @@ function snap(q: SnapQuestion, record = true): SnapResult {
 			yardsToGo: q.yardsToGo,
 			rng: new Rng(q.seed)
 		},
-		record
+		record,
+		q.returns
 	);
 }
 

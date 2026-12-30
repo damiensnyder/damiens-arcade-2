@@ -74,7 +74,7 @@ const offense = [
 			.array(
 				z.object({
 					to: playerId,
-					cond: z.enum(['open', 'clear', 'always']),
+					cond: z.enum(['open', 'pressured', 'clear', 'always']),
 					region: area.nullable(),
 					open
 				})

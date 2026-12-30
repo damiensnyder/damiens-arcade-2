@@ -18,6 +18,15 @@ This was ported from the prototype page, version 1798496466-da4b. It reads what 
 - Money is never rounded, only shown to the nearest $0.1M. A part can be bought when its price as shown is no more than the funds as shown. Funds below zero, after that or after paying for service, show as $0.
 - A play gives every player a script. Each part of it takes some of his Brains. For every 2 he has left, one thing in it can be changed at the line.
 
+How men move and throw:
+
+- A man follows the lines drawn for him. He slows down for a cut by as much as the turn and his Feet ask for, and comes out of it within about half a yard of the point (`sim/route.ts`).
+- The passer knows his men's routes, so he throws to where a man will be after his cut. The receiver finishes the cut before he goes to the ball.
+- A throw takes at least 0.3 seconds from getting the ball, and the passer sets his feet first unless a free rusher is on him. The longer the ball will hang, the more room he wants to see. Moving away from the target costs him speed and range, and moving any way costs him accuracy.
+- He takes his reads in order, at the same pace with or without a rusher. A read "if pressured" (`p4?` in a `RawPlay`) is a hot route: it costs no time while nobody is after him, and counts once a free rusher is within `HOT_SPACE`.
+- On a fake he waits for the back or drops to him, but never follows him toward the line. The fake is made once the back is close, or on his way past.
+- An interception or a lost fumble goes on with a return (`sim/returns.ts`): the same men at the same moment, seen from the other side. It is `then` in the `SnapResult`, and the first thing on the other team's drive, so drives still take turns. Practice stops at the turnover.
+
 `sim/game.ts` has the rules around a snap, `career/rules.ts` those of a season, and `career/finances.ts` the money. `career/upgrade.ts` reads careers saved before these rules. The schedules of their seasons were made another way, so `evenFrom` says from which year on the present one holds.
 
 ## Where things are
@@ -52,7 +61,7 @@ The pages are in `src/routes/(mutant)/mutant-manager/`. They are laid out on a s
 
 - Careers, playbooks and practice teams are in IndexedDB (`storage.ts`). Settings are in localStorage.
 - A career is never changed in place. Each rule hands back a new one, and `state.svelte.ts` writes down the latest.
-- Every snap of the current season is kept as its two plays and its seed. A replay runs them again, so a change to the simulator changes old replays. Rosters and playbooks of the other teams are worked out from the career's seed for the same reason: a change to `teams/` changes them in careers that already exist.
+- Every snap of the current season is kept as its two plays and its seed. A replay runs them again, so a change to the simulator would change old replays. Raise `ENGINE` in `sim/game.ts` with every such change: games from before then keep their score and stats but can't be watched. Rosters and playbooks of the other teams are worked out from the career's seed for the same reason: a change to `teams/` changes them in careers that already exist.
 - A playbook that nobody has changed is saved as a reference to the game's own. An import that has the same plays as a playbook that's already here uses that one, whatever either is called, so copies don't pile up.
 
 ## Online play (not built yet)

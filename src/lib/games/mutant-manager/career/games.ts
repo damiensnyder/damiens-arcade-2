@@ -4,7 +4,15 @@ import { PARTS, type Levels } from '../parts.js';
 import { canRun, matchTeam, type MatchTeam, type TeamCard } from '../match/team.js';
 import type { Book, Formation, Side } from '../plays/model.js';
 import type { Playbook } from '../plays/playbooks.js';
-import { AWAY, HOME, type GameState, type Pair, type TapedSnap, type Team } from '../sim/game.js';
+import {
+	AWAY,
+	ENGINE,
+	HOME,
+	type GameState,
+	type Pair,
+	type TapedSnap,
+	type Team
+} from '../sim/game.js';
 import type { RawPlay } from '../sim/play.js';
 import type { KeyedFixture } from './rules.js';
 import { ownBook, squadOf } from './season.js';
@@ -89,10 +97,15 @@ export function recordGame(
 		) as Pair<PlayedGame['box'][0]>,
 		drives: game.drives,
 		tape: packTape(tape),
+		engine: ENGINE,
 		levels: [packLevels(cards[HOME].men), packLevels(cards[AWAY].men)]
 	};
 	return { ...career, plays, games: { ...career.games, [fixture.key]: played } };
 }
+
+/** Whether its tape still shows what happened. */
+export const canReplay = (played: PlayedGame | undefined) =>
+	!!played?.tape && played.engine === ENGINE;
 
 /** The two plays of a snap on tape. The defense is as drawn, even where the tape says it was flipped. */
 export const tapedPlays = (career: Career, snap: TapedSnap): Record<Side, RawPlay> => ({

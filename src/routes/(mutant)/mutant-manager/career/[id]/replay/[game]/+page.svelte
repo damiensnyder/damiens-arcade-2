@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { canReplay } from '$lib/games/mutant-manager/career/games.js';
 	import { allGames, gamesNow } from '$lib/games/mutant-manager/career/rules.js';
 	import { Replay } from '$lib/games/mutant-manager/match/replay.svelte.js';
 	import ReplayScreen from '$lib/games/mutant-manager/match/ReplayScreen.svelte';
@@ -10,7 +11,7 @@
 	const key = page.params.game!;
 	const back = `/mutant-manager/career/${career.id}/schedule?game=${key}`;
 	const fixture = [...allGames(career), ...gamesNow(career)].find((g) => g.key === key);
-	const replay = fixture && career.games[key]?.tape ? new Replay(career, fixture) : null;
+	const replay = fixture && canReplay(career.games[key]) ? new Replay(career, fixture) : null;
 
 	if (!replay) void goto(back, { replaceState: true });
 	$effect(() => () => replay?.stop());

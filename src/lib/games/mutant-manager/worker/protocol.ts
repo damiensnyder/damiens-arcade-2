@@ -19,6 +19,8 @@ export interface SnapQuestion {
 	flipped?: boolean;
 	yardsToGo: number;
 	seed: number;
+	/** Whether a turnover goes on with a return. */
+	returns?: boolean;
 }
 export interface CallQuestion {
 	size: TeamSize;

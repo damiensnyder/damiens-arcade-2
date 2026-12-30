@@ -3,6 +3,7 @@
 import type { TeamSize } from '../parts.js';
 import { idsOf, spotOf, type PlayModel } from '../plays/model.js';
 import type { SnapResult } from '../sim/result.js';
+import { DEEPEST, spaceOut } from '../sim/spots.js';
 import type { Pen } from './ink.js';
 import { Playback } from './playback.js';
 import {
@@ -86,7 +87,7 @@ export class Stadium implements Scene {
 			if (offense && defense) {
 				const [x, y] = spotOf(defense.players[ids[i]], offense);
 				m.toX = x;
-				m.toY = line + y;
+				m.toY = Math.min(line + y, DEEPEST);
 				return;
 			}
 			const behind = i >= front;
@@ -94,6 +95,23 @@ export class Stadium implements Scene {
 			m.toX = ((i % front) - middle) * 3.1;
 			m.toY = Math.min(5.5, line + 4.5 + (behind ? 2.6 : 0));
 		});
+		if (!offense || !defense || !defenders.some((m) => m.toY === DEEPEST)) return;
+		// some may have been moved in from behind the end zone, next to somebody. The snap will have them like this
+		const half = halfWidth(size);
+		const spots = [
+			...[...attackers].sort((a, b) => a.toX - b.toX || a.toY - b.toY),
+			...defenders
+		].map((m, i) => ({
+			m,
+			side: i < size ? ('O' as const) : ('D' as const),
+			x: m.toX + half,
+			y: m.toY
+		}));
+		spaceOut(spots, 2 * half, line);
+		for (const { m, x, y } of spots) {
+			m.toX = x - half;
+			m.toY = y;
+		}
 	}
 
 	/** Puts everybody where he's going at once. */
@@ -111,12 +129,30 @@ export class Stadium implements Scene {
 	/** With `cut` everybody is where the snap starts at once. */
 	show(result: SnapResult, cut = false): Playback {
 		this.playback = new Playback(result, this.men, this.offense, this.line, cut);
+		this.returning = false;
 		if (cut) for (const m of this.men) m.vx = m.vy = m.down = m.grip = 0;
 		return this.playback;
 	}
 
+	/** Whether the snap on the field is over, with whatever came after it. */
+	get over(): boolean {
+		return !!this.playback?.over && !this.playback.result.then;
+	}
+	/** The other team has taken the ball and is running with it. */
+	returning = false;
+
+	/** The camera goes around, and then the other team's return is shown. */
+	private showReturn(then: SnapResult): void {
+		this.turnAround();
+		this.line = -FIELD_LENGTH - this.line;
+		// it knows where on the field it is, whatever the line of scrimmage was
+		this.playback = new Playback(then, this.men, this.offense, then.los, true, true);
+		this.returning = true;
+	}
+
 	stop(): void {
 		this.playback = null;
+		this.returning = false;
 		for (const m of this.men) m.engaged = m.celebrating = false;
 	}
 
@@ -144,7 +180,11 @@ export class Stadium implements Scene {
 			return attacks ? 0 : Math.PI;
 		};
 		const move = () => {
-			if (playback) return playback.tick(seconds * rate);
+			if (playback) {
+				playback.tick(seconds * rate);
+				if (playback.turnsOver) this.showReturn(playback.result.then!);
+				return;
+			}
 			this.farthest = this.quick ? this.glide(seconds) : walk(this.men, seconds);
 			for (const m of this.men) m.down = Math.max(0, m.down - seconds * 3);
 		};

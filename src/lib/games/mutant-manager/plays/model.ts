@@ -41,7 +41,7 @@ export type BlockStep = {
 };
 export type Read = {
 	to: PlayerId;
-	cond: 'open' | 'clear' | 'always';
+	cond: 'open' | 'pressured' | 'clear' | 'always';
 	region: Area | null;
 	open: Open;
 };
@@ -377,7 +377,7 @@ export function stepsToRaw(
 						? r.to + '!'
 						: r.cond === 'clear' && r.region
 							? `${r.to}@${boxText(r.region, r.open)}`
-							: r.to
+							: r.to + (r.cond === 'pressured' ? '?' : '')
 				);
 				if (last < 0 && (s.any || !reads.length)) reads.push('any' as PlayerId);
 				raw.push('pass ' + reads.join(' '));
@@ -506,7 +506,15 @@ function readStep(line: string, size: TeamSize): Step | null {
 				else if (box) {
 					const { area, open } = readBox(box, size);
 					s.reads.push({ to: id(to), cond: 'clear', region: area, open });
-				} else s.reads.push({ to: id(to), cond: 'open', region: null, open: {} });
+				} else {
+					const hot = to.endsWith('?');
+					s.reads.push({
+						to: id(hot ? to.slice(0, -1) : to),
+						cond: hot ? 'pressured' : 'open',
+						region: null,
+						open: {}
+					});
+				}
 			}
 			return s;
 		}

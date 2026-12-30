@@ -3,6 +3,7 @@
 import type { TeamSize } from '../parts.js';
 import type { Area, Open, Spot } from '../plays/model.js';
 import type { Lines } from '../plays/routes.js';
+import { DEEPEST } from '../sim/spots.js';
 import { END_ZONE, MAN_SCALE, clamp, halfWidth } from './scene.js';
 
 export const YELLOW = '#ffcf33';
@@ -41,6 +42,9 @@ export class Pen {
 
 	private x = (x: number) => this.middle + clamp(x, 0.3 - this.half, this.half - 0.3) * DOTS;
 	private y = (y: number) => (END_ZONE - this.line - y) * DOTS;
+
+	/** Where somebody lines up from here, which is never behind the end zone. */
+	spot = ([x, y]: Spot): Spot => [x, Math.min(y, DEEPEST - this.line)];
 
 	style(color: string, alpha = 1): this {
 		this.c.strokeStyle = this.c.fillStyle = color;
@@ -194,7 +198,12 @@ export function paintPlay(pen: Pen, { lines, star }: Lines): void {
 			if ((id === star) !== onTop) continue;
 			const [from, to] = points.slice(-2);
 			pen.style(onTop ? YELLOW : '#ffffff', !onTop && end === 'block' ? 0.72 : 1);
-			pen.path(points, onTop ? 12 : 8, otherwise ? [6, 20] : [], true);
+			pen.path(
+				[pen.spot(points[0]), ...points.slice(1)],
+				onTop ? 12 : 8,
+				otherwise ? [6, 20] : [],
+				true
+			);
 			if (end === 'arrow') pen.head(from, to, onTop ? 25 : 20);
 			else if (end === 'open') pen.circle(to, 11, 0, true);
 			else if (end) pen.bar(from, to, 17);

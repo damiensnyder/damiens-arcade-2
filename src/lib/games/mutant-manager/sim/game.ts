@@ -2,6 +2,8 @@
 // so the game on the screen, the ones nobody watches and a game between two players all go through `recordSnap`.
 //
 //   Each team gets nine drives of four downs, starting 30 yards out. The visitors have the ball first.
+//   After an interception or a lost fumble the other team's drive begins with the return, and goes on from wherever that
+//   ends. A return that scores is all of that drive.
 //   A man's first touchdown is worth 1, his second 2, and so on. A safety is worth 1 to the defense.
 //   It ends early once a team is nine ahead after an even number of drives, and goes on while it's tied after nine.
 //   Without the mercy rule, whoever is behind after nine drives goes on for as long as they score.
@@ -11,7 +13,7 @@ import { addStat, addToBox, blankBox, whoCarried, type Box } from './box.js';
 import { FIELD_LENGTH } from './constants.js';
 import { draw, weigh, type CoordinatorData, type Met, type Odds } from './coordinator.js';
 import { flipDefense, type Play } from './play.js';
-import type { SnapResult } from './result.js';
+import type { Outcome, SnapResult } from './result.js';
 import { Rng } from './rng.js';
 import { runSnap } from './snap.js';
 
@@ -20,6 +22,9 @@ export const AWAY = 1;
 export type Team = typeof HOME | typeof AWAY;
 /** The home team's first. */
 export type Pair<T> = [home: T, away: T];
+
+/** Goes up whenever the same seed gives another snap than before. Games on tape from an earlier one can't be shown again. */
+export const ENGINE = 2;
 
 export const START = 30;
 export const DRIVES = 9;
@@ -99,6 +104,8 @@ export interface SnapSummary {
 	/** For the offense. -1 is a safety. */
 	points: number;
 	driveOver: boolean;
+	/** What the other team did with a ball it took, as the first thing on its own drive. */
+	then?: SnapSummary;
 }
 
 /** Without the mercy rule: whether the team that's behind has had nine drives, and as many as the others, and just failed. */
@@ -113,12 +120,83 @@ function isBeaten({ score, drives }: Pick<GameState, 'score' | 'drives'>): boole
 	);
 }
 
+/** Whether a game is decided now that this team's drive is over. */
+function isOver(
+	game: Pick<GameState, 'rules' | 'score' | 'drives' | 'drive'>,
+	offense: Team
+): boolean {
+	const { mercyRule } = game.rules;
+	if (!mercyRule && isBeaten(game)) return true;
+	if (offense !== HOME) return false;
+	const lead = Math.abs(game.score[HOME] - game.score[AWAY]);
+	if (game.drive >= LONGEST * 2) return true;
+	return mercyRule && (lead >= MERCY || (game.drive >= DRIVES * 2 && lead > 0));
+}
+
+/** Whether losing the ball now would be the end, so that there's no return. */
+export function isLastChance(game: GameState): boolean {
+	const drives = game.drives.map((d, i) => (i === game.offense ? [...d, 0] : d)) as Pair<number[]>;
+	return isOver({ ...game, drives }, game.offense);
+}
+
+/** The team with the ball is done with it. The other one goes next, from `next` yards out. */
+function endDrive(game: GameState, points: number, next: number, over: typeof isOver): void {
+	const { offense } = game;
+	game.drives[offense].push(points);
+	if (over(game, offense)) {
+		if (game.score[HOME] === game.score[AWAY]) game.score[Math.random() < 0.5 ? HOME : AWAY]++;
+		game.over = true;
+		return;
+	}
+	game.offense = other(offense);
+	game.drive++;
+	game.down = 1;
+	game.yardsToGo = next;
+}
+
+/** The points for a snap or a return, if it came to any. */
+function countPoints(game: GameState, outcome: Outcome, last: number | null): number {
+	const { offense } = game;
+	if (outcome === 'safety') {
+		game.score[other(offense)]++;
+		return -1;
+	}
+	if (outcome !== 'td' || last === null) return 0;
+	const points = ++game.touchdowns[offense][last];
+	game.score[offense] += points;
+	addStat(game.box[offense][last], 'points', points);
+	return points;
+}
+
+/** What the other team did with a ball it took. */
+function countReturn(
+	game: GameState,
+	then: SnapResult | undefined,
+	over: typeof isOver
+): SnapSummary | undefined {
+	if (!then || game.over) return undefined;
+	const { offense } = game;
+	const { outcome } = then;
+	addToBox(then, game.box[offense], game.box[other(offense)], true);
+	const { last } = whoCarried(then);
+	const points = countPoints(game, outcome, last);
+	const driveOver = points !== 0 || outcome === 'fumble';
+	const summary: SnapSummary = { last, pass: false, points, driveOver };
+	if (!driveOver) {
+		game.yardsToGo = outcome === 'touchback' ? START : onField(-then.los - then.yards);
+		return summary;
+	}
+	endDrive(game, points, START, over);
+	return { ...summary, then: countReturn(game, then.then, over) };
+}
+
 /** Counts a snap. The game moves on to the next down, the next drive or the end. */
 export function recordSnap(
 	game: GameState,
 	result: SnapResult,
 	taped: Pick<TapedSnap, 'play' | 'defense' | 'flipped' | 'seed'>,
-	called: Pick<Met, 'formation' | 'defense' | 'flipped'> | null
+	called: Pick<Met, 'formation' | 'defense' | 'flipped'> | null,
+	over = isOver
 ): SnapSummary {
 	const { offense, yardsToGo, down } = game;
 	const defense = other(offense);
@@ -133,43 +211,17 @@ export function recordSnap(
 		if (met.length > MEMORY) met.shift();
 	}
 
-	let points = 0;
-	let next = onField(FIELD_LENGTH - (yardsToGo - gain));
-	if (outcome === 'td' && last !== null) {
-		points = ++game.touchdowns[offense][last];
-		game.score[offense] += points;
-		addStat(game.box[offense][last], 'points', points);
-		next = START;
-	} else if (outcome === 'safety') {
-		points = -1;
-		game.score[defense]++;
-		next = START;
-	} else if (outcome === 'interception' && result.yards >= yardsToGo) next = START;
-
-	const driveOver =
-		points !== 0 || outcome === 'interception' || outcome === 'fumble' || down === DOWNS;
+	const points = countPoints(game, outcome, last);
+	const taken = outcome === 'interception' || outcome === 'fumble';
+	const driveOver = points !== 0 || taken || down === DOWNS;
+	const summary: SnapSummary = { last, pass, points, driveOver };
 	if (!driveOver) {
 		game.down++;
 		game.yardsToGo = onField(yardsToGo - gain);
-		return { last, pass, points, driveOver };
+		return summary;
 	}
-	game.drives[offense].push(points);
-	const lead = Math.abs(game.score[HOME] - game.score[AWAY]);
-	const { mercyRule } = game.rules;
-	if (!mercyRule && isBeaten(game)) game.over = true;
-	else if (offense === HOME) {
-		const last = game.drive >= LONGEST * 2;
-		if (!lead && last) game.score[Math.random() < 0.5 ? HOME : AWAY]++;
-		if (last || (mercyRule && (lead >= MERCY || (game.drive >= DRIVES * 2 && lead))))
-			game.over = true;
-	}
-	if (!game.over) {
-		game.offense = defense;
-		game.drive++;
-		game.down = 1;
-		game.yardsToGo = next;
-	}
-	return { last, pass, points, driveOver };
+	endDrive(game, points, points ? START : onField(FIELD_LENGTH - (yardsToGo - gain)), over);
+	return taken ? { ...summary, then: countReturn(game, result.then, over) } : summary;
 }
 
 // ---------- games nobody watches
@@ -246,7 +298,8 @@ export function playSnap(
 			yardsToGo: game.yardsToGo,
 			rng: new Rng(seed)
 		},
-		false
+		false,
+		!isLastChance(game)
 	);
 	const summary = recordSnap(game, result, { play, defense: index, flipped, seed }, called);
 	return { result, summary };

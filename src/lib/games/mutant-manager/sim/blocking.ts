@@ -295,12 +295,13 @@ function combined(strengths: number[]): number {
 
 function holdTime(s: Snap, e: Engagement, d: Player): number {
 	const push = isPushed(e);
+	const guard = e.blockers.some((b) => b.block?.mode === 'guard') ? C.GUARD_HOLD : 1;
 	const kind =
 		mayPass(s) && !isRun(s)
 			? push
 				? C.PUSH_HOLD * C.PUSH_HOLD_PASSER
-				: 1
-			: (push ? C.PUSH_HOLD : 1) * (e.weight === 1 ? C.RUN_HOLD : 1);
+				: guard
+			: (push ? C.PUSH_HOLD : guard) * (e.weight === 1 ? C.RUN_HOLD : 1);
 	const gap = e.weight * (combinedAbs(e.blockers) - d.abs);
 	return (
 		e.spread *
@@ -341,7 +342,7 @@ function engage(s: Snap, p: Player, d: Player): void {
 /** Free blockers get hold of whoever they have run into. */
 export function lockUp(s: Snap): void {
 	for (const p of s.offense) {
-		if (!p.blocking || p.engaged || p === s.holder) continue;
+		if (!p.blocking || p.engaged || p === s.holder || p.downUntil > s.t) continue;
 		// a lead blocker, or one who has come off a double-team, doesn't join a block somebody else has
 		const alone = p.climbed || !p.block;
 		let best: Player | null = null;

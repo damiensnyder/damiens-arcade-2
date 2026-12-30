@@ -11,7 +11,9 @@ export type Outcome =
 	| 'fumble'
 	| 'out_of_bounds'
 	| 'time'
-	| 'safety';
+	| 'safety'
+	/** Downed in the end zone where he took it from the other team. */
+	| 'touchback';
 
 type At = { x: number; y: number };
 
@@ -27,6 +29,8 @@ export type SnapEvent = { t: number } & (
 			open: boolean;
 			lob: boolean;
 			pressured: boolean;
+			/** To his hot route. */
+			hot?: true;
 			/** Yards from where it was meant to go. */
 			off: number;
 			/** Defenders near where it comes down. */
@@ -60,6 +64,8 @@ export type SnapEvent = { t: number } & (
 	| { type: 'shed' | 'slip'; defender: number; blockers: number[] }
 	| { type: 'broken_tackle' | 'fight'; carrier: number; by: number[] }
 	| ({ type: 'tackle' | 'sack'; carrier: number; by: number[] } & At)
+	/** Still on the ground from the tackle that jarred the ball loose. */
+	| { type: 'down'; who: number[]; until: number }
 	| { type: 'scramble'; who: number; why?: 'pressure' | 'lane' }
 	/** Left the path he was given. */
 	| ({ type: 'cut'; who: number } & At)
@@ -81,4 +87,11 @@ export interface SnapResult {
 	yards: number;
 	/** The line of scrimmage. The goal line is 0. */
 	los: number;
+	/** Who came away with it, after an interception or a lost fumble. */
+	taker?: number;
+	/**
+	 * What he did with it. His team is the offense in there and the field is turned around. `los` is where he got it, and
+	 * `yards` how far he brought it.
+	 */
+	then?: SnapResult;
 }

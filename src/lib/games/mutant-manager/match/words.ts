@@ -3,12 +3,22 @@
 import type { Drive, LoggedSnap } from '../sim/log.js';
 import { ordinal } from '../ui/text.js';
 
-export const downText = ({ down, yardsToGo }: Pick<LoggedSnap, 'down' | 'yardsToGo'>) =>
-	`${ordinal(down)} & ${Math.max(1, Math.round(yardsToGo))}`;
+export const downText = ({
+	down,
+	yardsToGo,
+	returned
+}: Pick<LoggedSnap, 'down' | 'yardsToGo' | 'returned'>) =>
+	returned ? 'Return' : `${ordinal(down)} & ${Math.max(1, Math.round(yardsToGo))}`;
 
 /** What it came to, big above the plays. With teams it says whose touchdown and whose ball it is. */
 export function resultText(
-	{ outcome, points, yards, down }: LoggedSnap,
+	{
+		outcome,
+		points,
+		yards,
+		down,
+		returned
+	}: Pick<LoggedSnap, 'outcome' | 'points' | 'yards' | 'down' | 'returned'>,
 	teams?: { offense: string; defense: string; mine: boolean }
 ): string {
 	const gain = Math.round(yards);
@@ -21,7 +31,10 @@ export function resultText(
 			return teams ? `Fumble, ${teams.defense} ball` : 'Fumble lost';
 		case 'safety':
 			return 'Safety';
+		case 'touchback':
+			return 'Touchback';
 	}
+	if (returned) return gain > 0 ? `Returned ${gain}` : 'No return';
 	const loss = gain < 0;
 	const what =
 		outcome === 'incomplete'
@@ -40,7 +53,9 @@ export function resultText(
 }
 
 /** What a snap was, in the summary. */
-export function snapText({ outcome, pass, last }: LoggedSnap): string {
+export function snapText({ outcome, pass, last, returned }: LoggedSnap): string {
+	if (returned && last !== null && outcome !== 'fumble' && outcome !== 'safety')
+		return outcome === 'touchback' ? 'Touchback' : `No. ${last + 1}`;
 	switch (outcome) {
 		case 'sack':
 			return 'Sacked';

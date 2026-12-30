@@ -11,32 +11,6 @@ export function unit(dx: number, dy: number): [x: number, y: number, length: num
 	return d < 1e-9 ? [0, 0, 0] : [dx / d, dy / d, d];
 }
 
-/** The first moment something leaving (qx, qy) at a speed can meet a point moving from (px, py). */
-export function meetingTime(
-	px: number,
-	py: number,
-	vx: number,
-	vy: number,
-	qx: number,
-	qy: number,
-	speed: number
-): number | null {
-	const dx = px - qx;
-	const dy = py - qy;
-	const a = vx * vx + vy * vy - speed * speed;
-	const b = 2 * (dx * vx + dy * vy);
-	const c = dx * dx + dy * dy;
-	if (c < 1e-12) return 0;
-	if (Math.abs(a) < 1e-9) return b < 0 ? -c / b : null;
-	const disc = b * b - 4 * a * c;
-	if (disc < 0) return null;
-	const r = Math.sqrt(disc);
-	const t1 = (-b - r) / (2 * a);
-	const t2 = (-b + r) / (2 * a);
-	const best = Math.min(t1 > 1e-9 ? t1 : Infinity, t2 > 1e-9 ? t2 : Infinity);
-	return best === Infinity ? null : best;
-}
-
 export function insideField(s: Snap, x: number, y: number): Vec {
 	return [clamp(x, 0.5, s.width - 0.5), Math.min(y, C.END_ZONE - 0.5)];
 }
