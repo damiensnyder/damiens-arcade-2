@@ -47,11 +47,9 @@
 	);
 	/** What the games after the season paid, and the prizes. */
 	const earned = $derived.by(() => {
-		const games = career.accounts
-			.filter((a) => /^[pc]/.test(a.key))
-			.reduce((sum, a) => sum + a.game, 0);
+		const { playoffPay } = career;
 		const name = cup ? 'Playoff and Cup games' : 'Playoff games';
-		return [...(games ? [{ name, amount: games }] : []), ...(summary?.prizes ?? [])];
+		return [...(playoffPay ? [{ name, amount: playoffPay }] : []), ...(summary?.prizes ?? [])];
 	});
 	const capIn = (id: keyof typeof LEAGUES) => capOf(LEAGUES[id].tier, career.size);
 

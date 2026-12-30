@@ -86,19 +86,6 @@ function careerSchema(size: TeamSize) {
 		phase: z.enum(['new', 'season', 'playoffs', 'cup', 'over']),
 		week: whole,
 		bank: number,
-		accounts: z
-			.array(
-				z.object({
-					key: z.string().regex(/^(start|end|\d{1,2}|[pc]\d)$/),
-					league: number,
-					game: number,
-					service: number,
-					prize: number,
-					funds: number
-				})
-			)
-			.max(100)
-			.optional(),
 		recent: z
 			.string()
 			.regex(/^[01]{0,10}$/)
@@ -112,6 +99,7 @@ function careerSchema(size: TeamSize) {
 		order: z.array(team).min(4).max(60),
 		games: z.record(played),
 		plays: z.object({ O: plays, D: plays }),
+		playoffPay: number.optional(),
 		playoffs: z.array(z.array(fixture).max(2)).max(2).nullable(),
 		finish: z.array(team).min(4).max(60).nullable(),
 		champion: team.nullable(),
