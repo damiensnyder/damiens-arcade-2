@@ -59,7 +59,7 @@ function assignedTo(s: Snap, d: Player, step: ManStep | SpyStep, seen: Picture):
 	const { who } = step;
 	if (!('switching' in step && step.switching) || (who.by !== 'L' && who.by !== 'R'))
 		return indexOf(s, who, seen);
-	const live = seen.order.filter((i) => seen.counted[i] && i !== seen.holder);
+	const live = seen.order.filter((i) => seen.counted[i]);
 	if (who.by === 'R') live.reverse();
 	if (who.n <= live.length) return live[who.n - 1];
 	if (!live.length) return indexOf(s, { by: 'ball' }, seen);

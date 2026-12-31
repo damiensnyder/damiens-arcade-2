@@ -192,7 +192,13 @@ export async function convertOldCareer(file: unknown): Promise<SavedCareer> {
 	// how good a team is used to be worked out only once something asked for it
 	for (const t of LEAGUE_IDS.flatMap((k) => members[k]))
 		career.form[t] ??= 0.45 + randomFrom(hash(t + S.seed))() * 0.55;
-	const whole: Career = { ...career, evenFrom: S.yr + 1, recent: '', playoffPay: 0 };
+	const whole: Career = {
+		...career,
+		evenFrom: S.yr + 1,
+		threesFrom: S.yr + 1,
+		recent: '',
+		playoffPay: 0
+	};
 	return { ...career, ...gamesFrom(whole, S, oldRoutes as unknown as OldRoutes) };
 }
 

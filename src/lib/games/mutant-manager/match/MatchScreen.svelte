@@ -43,10 +43,12 @@
 
 	let summary = $state(false);
 
-	const adjusting = $derived(phase === 'line' && editor && !match.coached && !match.finishing);
+	const atLine = $derived(phase === 'line' && editor && !match.coached && !match.finishing);
+	const adjusting = $derived(atLine && !match.rewatching);
 	const deciding = $derived(phase === 'pick' || phase === 'line');
 	const round = $derived(Math.ceil(match.drive / 2));
 	const note = $derived.by(() => {
+		if (match.rewatching) return '';
 		if (match.scorer) return `No. ${match.scorer.man + 1}, +${match.scorer.points}`;
 		if (match.result || lesson) return '';
 		return `Drive ${round}` + (round > DRIVES ? '' : ` of ${DRIVES}`);
@@ -54,7 +56,9 @@
 
 	function onkeydown(e: KeyboardEvent) {
 		if (e.metaKey || e.ctrlKey || e.altKey || summary) return;
-		if (e.key === 'f' && !(e.target instanceof HTMLSelectElement)) match.flip();
+		if (e.key === 'r' && !(e.target instanceof HTMLSelectElement)) match.rewatch();
+		else if (match.rewatching) return;
+		else if (e.key === 'f' && !(e.target instanceof HTMLSelectElement)) match.flip();
 		else if (adjusting) {
 			if (e.key !== ' ' && e.key !== 'Enter') return;
 			if ((e.target as Element).closest('button, select, input, a')) return;
@@ -83,6 +87,9 @@
 
 <div class="panel" style:--dots={kits[0].helmet === kits[0].jersey ? kits[0].jersey : kits[0].tile}>
 	<div class="top">
+		{#if match.canRewatch}
+			<button onclick={() => match.rewatch()}>{match.rewatching ? 'Skip' : 'Replay'}</button>
+		{/if}
 		{@render actions()}
 		<button onclick={() => (summary = !summary)}>
 			{summary ? 'Back to plays' : 'Drive summary'}
@@ -101,7 +108,7 @@
 		<DriveList drives={match.log} left={mine} {names} {kits} />
 	{:else}
 		<div class="down" class:long={match.title.length > 18}>
-			{match.title}<i class:score={match.scorer}>{note}</i>
+			{match.title}<i class:score={match.scorer && !match.rewatching}>{note}</i>
 		</div>
 		{#each [mine, theirs] as team (team)}
 			<JerseyRow
@@ -111,20 +118,22 @@
 				scorer={match.scorer?.team === team ? match.scorer.man : null}
 			/>
 		{/each}
-		{#if phase === 'final'}
-			<button class="continue" onclick={oncontinue}>Continue</button>
-		{:else if adjusting}
-			<LinePanel
-				editor={editor!}
-				mutants={teams[mine].mutants}
-				kit={kits[0]}
-				flipped={match.flipped}
-				onflip={match.canFlip ? () => match.flip() : undefined}
-				onready={() => match.snap()}
-			/>
-		{:else}
-			<PlayCards {match} canLend={!lesson} />
-		{/if}
+		<div class="choices" inert={match.rewatching}>
+			{#if phase === 'final'}
+				<button class="continue" onclick={oncontinue}>Continue</button>
+			{:else if atLine}
+				<LinePanel
+					editor={editor!}
+					mutants={teams[mine].mutants}
+					kit={kits[0]}
+					flipped={match.flipped}
+					onflip={match.canFlip ? () => match.flip() : undefined}
+					onready={() => match.snap()}
+				/>
+			{:else}
+				<PlayCards {match} canLend={!lesson} />
+			{/if}
+		</div>
 	{/if}
 </div>
 
@@ -195,6 +204,17 @@
 
 	.panel > :global(.row + .row) {
 		margin-top: 4px;
+	}
+
+	.choices {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		min-height: 0;
+	}
+
+	.choices[inert] {
+		opacity: 0.4;
 	}
 
 	.continue {

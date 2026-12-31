@@ -4,8 +4,9 @@
 //   Each team gets nine drives of four downs, starting 30 yards out. The visitors have the ball first.
 //   After an interception or a lost fumble the other team's drive begins with the return, and goes on from wherever that
 //   ends. A return that scores is all of that drive.
-//   A man's first touchdown is worth 1, his second 2, and so on. A safety is worth 1 to the defense.
-//   It ends early once a team is nine ahead after an even number of drives, and goes on while it's tied after nine.
+//   A man's first touchdown is worth 3, his second 4, and so on. A safety is worth 1 to the defense.
+//   It ends early once a team is nine ahead after an even number of drives, and goes on while it's tied after nine. The home
+//   team doesn't play its ninth if it's ahead by then.
 //   Without the mercy rule, whoever is behind after nine drives goes on for as long as they score.
 
 import type { Levels, TeamSize } from '../parts.js';
@@ -24,12 +25,14 @@ export type Team = typeof HOME | typeof AWAY;
 export type Pair<T> = [home: T, away: T];
 
 /** Goes up whenever the same seed gives another snap than before. Games on tape from an earlier one can't be shown again. */
-export const ENGINE = 3;
+export const ENGINE = 4;
 
 export const START = 30;
 export const DRIVES = 9;
 export const DOWNS = 4;
 export const MERCY = 9;
+/** What a man's first touchdown of a game is worth. Each one after that is worth 1 more than his last. */
+export const TOUCHDOWN = 3;
 /** A game still tied after this many drives each is settled by a coin. */
 const LONGEST = 40;
 /** How far back a defense remembers. */
@@ -56,6 +59,8 @@ export interface GameState {
 	size: TeamSize;
 	rules: Rules;
 	score: Pair<number>;
+	/** What a first touchdown is worth. */
+	touchdown: number;
 	touchdowns: Pair<number[]>;
 	box: Pair<Box>;
 	/** What each drive came to, in points. -1 is a safety. */
@@ -71,12 +76,13 @@ export interface GameState {
 	tape: TapedSnap[];
 }
 
-export function newGame(size: TeamSize, rules = USUAL): GameState {
+export function newGame(size: TeamSize, rules = USUAL, touchdown = TOUCHDOWN): GameState {
 	const pair = <T>(make: () => T): Pair<T> => [make(), make()];
 	return {
 		size,
 		rules,
 		score: [0, 0],
+		touchdown,
 		touchdowns: pair(() => Array<number>(size).fill(0)),
 		box: pair(() => blankBox(size)),
 		drives: pair(() => []),
@@ -127,7 +133,8 @@ function isOver(
 ): boolean {
 	const { mercyRule } = game.rules;
 	if (!mercyRule && isBeaten(game)) return true;
-	if (offense !== HOME) return false;
+	if (offense !== HOME)
+		return mercyRule && game.drive >= DRIVES * 2 - 1 && game.score[HOME] > game.score[AWAY];
 	const lead = Math.abs(game.score[HOME] - game.score[AWAY]);
 	if (game.drive >= LONGEST * 2) return true;
 	return mercyRule && (lead >= MERCY || (game.drive >= DRIVES * 2 && lead > 0));
@@ -162,7 +169,7 @@ function countPoints(game: GameState, outcome: Outcome, last: number | null): nu
 		return -1;
 	}
 	if (outcome !== 'td' || last === null) return 0;
-	const points = ++game.touchdowns[offense][last];
+	const points = game.touchdown + game.touchdowns[offense][last]++;
 	game.score[offense] += points;
 	addStat(game.box[offense][last], 'points', points);
 	return points;

@@ -5,24 +5,25 @@ import { withResult } from './finances.js';
 import { cupSchedule, fromPast, orderForPlayer, scheduleOf, seasonOf } from './season.js';
 import type { Career } from './types.js';
 
-type Added = 'evenFrom' | 'recent' | 'playoffPay';
+type Added = 'evenFrom' | 'threesFrom' | 'recent' | 'playoffPay';
 export type SavedCareer = Omit<Career, Added> & Partial<Pick<Career, Added>>;
 
 /** Adds what a career didn't have yet when it was saved. Its money stays as it was. */
 export function upgradeCareer(saved: SavedCareer): Career {
-	const { evenFrom, recent, playoffPay = 0, phase, week, games, year } = saved;
-	if (evenFrom !== undefined && recent !== undefined)
-		return { ...saved, evenFrom, recent, playoffPay };
+	const { evenFrom, threesFrom, recent, playoffPay, phase, week, games, year } = saved;
 	const begun =
 		phase !== 'new' && (phase !== 'season' || week > 0 || Object.keys(games).length > 0);
+	/** Whatever isn't written down was another way until now. A season goes on as it began. */
+	const next = begun ? year + 1 : year;
 	const career: Career = {
 		...saved,
-		evenFrom: begun ? year + 1 : year,
-		recent: '',
-		playoffPay
+		evenFrom: evenFrom ?? next,
+		threesFrom: threesFrom ?? next,
+		recent: recent ?? '',
+		playoffPay: playoffPay ?? 0
 	};
-	if (!begun) career.order = orderForPlayer(career);
-	return { ...career, recent: recentOf(career) };
+	if (evenFrom === undefined && !begun) career.order = orderForPlayer(career);
+	return recent === undefined ? { ...career, recent: recentOf(career) } : career;
 }
 
 /** The last results, from the seasons as they were filed. */

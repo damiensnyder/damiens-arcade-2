@@ -1,7 +1,7 @@
 // A league's season: who plays whom, the standings, and the playoffs. The league you're in is played snap by snap. The
 // others are settled drive by drive from how good each team is.
 
-import type { Pair } from '../sim/game.js';
+import { DRIVES, MERCY, TOUCHDOWN, type Pair } from '../sim/game.js';
 import { LEAGUE_IDS, PLANETS, capOf, type LeagueId, type Tier, LEAGUES } from '../teams/leagues.js';
 import { hash, randomFrom, shuffle } from '../random.js';
 import type { Mutant } from '../parts.js';
@@ -247,21 +247,26 @@ export function placeOf(career: Career, team: string): (Standing & { place: numb
 const SCORERS = [0.08, 0.4, 0.68, 0.84, 0.96, 1];
 
 function settle(career: Career, id: LeagueId): Season {
-	const { seed, year, form } = career;
+	const { seed, year, form, threesFrom } = career;
 	const random = randomFrom(hash(`${id}${seed}q${year}`));
+	const threes = year >= threesFrom;
+	const first = threes ? TOUCHDOWN : 1;
 	const play = (g: Fixture): Pair<number> => {
 		const score: Pair<number> = [0, 0];
 		const touchdowns: Pair<number[]> = [[], []];
-		for (let drive = 0; drive < 9 || score[0] === score[1]; drive++)
+		for (let drive = 0; drive < DRIVES || score[0] === score[1]; drive++)
 			for (const i of [1, 0] as const) {
+				if (threes && !i && drive >= DRIVES - 1 && score[0] > score[1]) return score;
 				const better = form[i ? g.away : g.home] - form[i ? g.home : g.away];
 				const chance = 0.5 + better * 0.38 + (i ? 0 : 0.02);
 				if (random() < Math.min(0.8, Math.max(0.1, chance))) {
 					const u = random();
 					const who = SCORERS.findIndex((v) => u < v);
-					score[i] += touchdowns[i][who] = (touchdowns[i][who] || 0) + 1;
+					const before = touchdowns[i][who] ?? 0;
+					score[i] += first + before;
+					touchdowns[i][who] = before + 1;
 				}
-				if (i === 0 && Math.abs(score[0] - score[1]) >= 9) return score;
+				if (i === 0 && Math.abs(score[0] - score[1]) >= MERCY) return score;
 			}
 		return score;
 	};

@@ -118,10 +118,10 @@ function recount(s: Snap): void {
 			}
 		}
 	}
-	if (s.tick > 0)
-		s.counted = offense.map(
-			(p) => !(p.blocking || p.engaged || p === s.holder || (p === s.snapTaker && p.y < s.los))
-		);
+	// nobody can tell who will block and who runs a route, only who has come downfield
+	const downfield = (p: Player) => p.y >= s.los + C.COUNTED_DEEP;
+	if (offense.some((p, i) => !s.counted[i] && downfield(p)))
+		s.counted = s.counted.map((counted, i) => counted || downfield(offense[i]));
 }
 
 function takePicture(s: Snap): Picture {

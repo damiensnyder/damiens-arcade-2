@@ -17,11 +17,19 @@ import {
 	type Scene
 } from './scene.js';
 
+/** Whose ball it is and where, for coming back to it. */
+export interface Moment {
+	line: number;
+	offense: 0 | 1;
+	turns: number;
+}
+
 export class Stadium implements Scene {
 	readonly men: FieldMan[];
 	time = 0;
 	line = -20;
 	turns = 0;
+	cut = false;
 	set = false;
 	/** Which team has the ball. */
 	offense: 0 | 1 = 0;
@@ -36,7 +44,7 @@ export class Stadium implements Scene {
 	held: FieldMan | null = null;
 	inkKey = '';
 	onink: (pen: Pen) => void = () => {};
-	/** Called with every picture, before anyone moves. Hands back how much faster than life to show a snap. */
+	/** Called with every picture, before anyone moves. Hands back how much faster than life everything goes. */
 	ontick: (seconds: number) => number = () => 1;
 
 	constructor(readonly size: TeamSize) {
@@ -134,6 +142,17 @@ export class Stadium implements Scene {
 		return this.playback;
 	}
 
+	get moment(): Moment {
+		const { line, offense, turns } = this;
+		return { line, offense, turns };
+	}
+	/** The camera is there at once. */
+	cutTo(moment: Moment): void {
+		this.stop();
+		Object.assign(this, moment);
+		this.cut = true;
+	}
+
 	/** Whether the snap on the field is over, with whatever came after it. */
 	get over(): boolean {
 		return !!this.playback?.over && !this.playback.result.then;
@@ -160,6 +179,7 @@ export class Stadium implements Scene {
 	turnAround(): void {
 		this.offense = this.offense ? 0 : 1;
 		this.turns++;
+		this.cut = false;
 		for (const m of this.men) {
 			m.x = -m.x;
 			m.y = -FIELD_LENGTH - m.y;
@@ -185,7 +205,7 @@ export class Stadium implements Scene {
 				if (playback.turnsOver) this.showReturn(playback.result.then!);
 				return;
 			}
-			this.farthest = this.quick ? this.glide(seconds) : walk(this.men, seconds);
+			this.farthest = this.quick ? this.glide(seconds) : walk(this.men, seconds * rate);
 			for (const m of this.men) m.down = Math.max(0, m.down - seconds * 3);
 		};
 		animate(this.men, seconds, move, rest, !this.quick || !!playback);

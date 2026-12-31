@@ -4,7 +4,7 @@
 import { Editor, type EditorHost } from '../editor/editor.svelte.js';
 import { inkKeyOf, paintEditor } from '../editor/ink.js';
 import { paintPlay, type Pen } from '../field/ink.js';
-import { Stadium } from '../field/stadium.js';
+import { Stadium, type Moment } from '../field/stadium.js';
 import type { TeamSize } from '../parts.js';
 import { idsOf, mirror, type Formation, type PlayModel, type Side } from '../plays/model.js';
 import { linesOf } from '../plays/routes.js';
@@ -44,6 +44,10 @@ const SETTLE = 1.2;
 /** How long the result stays up, and a touchdown. */
 const REST = 2;
 const CELEBRATE = 3.4;
+/** How long a play that's shown again stays up when it's over. */
+const LINGER = 1;
+/** How fast everything goes while Mack coaches. */
+const MACK_RATE = 2;
 
 /**
  * `theirs` is while the other team calls its play, `line` is for changes before the snap, and `dead` is while the result
@@ -101,11 +105,16 @@ export class Match {
 	scorer = $state.raw<{ team: Team; man: number; points: number } | null>(null);
 	/** Mack is playing the rest of the game, out of sight. */
 	finishing = $state(false);
+	/** The last play is being shown again. The game waits. */
+	rewatching = $state(false);
 	/** The simulator doesn't answer. */
 	broken = $state(false);
 
 	/** The drive that Mack coaches. */
 	private lent = $state(0);
+	/** The last snap, and where the game was when the player went back to it. */
+	private last = $state.raw<(Moment & { result: SnapResult }) | null>(null);
+	private now: Moment | null = null;
 	/** Seconds in this phase. */
 	private since = 0;
 	/** Goes up whenever an answer that is still on its way has become useless. */
@@ -183,7 +192,7 @@ export class Match {
 		return this.options.rules?.() ?? USUAL;
 	}
 	get title(): string {
-		return this.result ?? downText(this);
+		return this.rewatching ? 'Replay' : (this.result ?? downText(this));
 	}
 
 	// ---------- calling plays
@@ -411,7 +420,7 @@ export class Match {
 	}
 
 	async snap(): Promise<void> {
-		if (this.phase !== 'line' || this.asking || this.finishing) return;
+		if (this.phase !== 'line' || this.asking || this.finishing || this.rewatching) return;
 		const { size, data, offense, call } = this;
 		const defense = other(offense);
 		const seed = newSeed();
@@ -443,6 +452,7 @@ export class Match {
 		};
 		this.editor = null;
 		this.stadium.set = false;
+		this.last = { ...this.stadium.moment, result };
 		this.stadium.show(result);
 		this.to('live');
 	}
@@ -488,6 +498,30 @@ export class Match {
 		this.huddle();
 	}
 
+	get canRewatch(): boolean {
+		return !!this.last && this.phase !== 'live' && !this.finishing && !this.broken;
+	}
+	/** Shows the last play again, or goes back to the game. */
+	rewatch(): void {
+		const { stadium, last } = this;
+		if (this.rewatching) return this.goOn();
+		if (!this.canRewatch) return;
+		this.now = stadium.moment;
+		stadium.cutTo(last!);
+		stadium.set = false;
+		stadium.show(last!.result, true);
+		this.rewatching = true;
+	}
+	private goOn(): void {
+		const { stadium } = this;
+		this.rewatching = false;
+		if (this.phase === 'dead') return this.next();
+		stadium.cutTo(this.now!);
+		stadium.set = this.phase === 'line';
+		this.arrange();
+		stadium.jump();
+	}
+
 	private end(): void {
 		const { score, teams, stadium } = this;
 		this.turn++;
@@ -504,7 +538,13 @@ export class Match {
 	private tick(seconds: number): number {
 		if (this.finishing || this.broken) return 1;
 		const { stadium } = this;
-		this.since += seconds;
+		if (this.rewatching) {
+			stadium.inkKey = '';
+			if (stadium.over && stadium.playback!.after > LINGER) this.goOn();
+			return 1;
+		}
+		const rate = this.coached ? MACK_RATE : 1;
+		this.since += seconds * rate;
 		stadium.inkKey = this.inkKey;
 		switch (this.phase) {
 			case 'pick':
@@ -538,7 +578,7 @@ export class Match {
 			case 'dead':
 				if (stadium.playback!.after > (this.scorer ? CELEBRATE : REST)) this.next();
 		}
-		return 1;
+		return rate;
 	}
 
 	/** Whether there's no time left. */
@@ -561,8 +601,10 @@ export class Match {
 
 	/** He plays the rest of the game, and nobody watches. */
 	async finish(): Promise<void> {
+		if (this.rewatching) this.goOn();
 		if (this.finishing || this.phase === 'final') return;
 		if (this.phase === 'live') this.whistle();
+		this.last = null;
 		this.turn++;
 		this.asking = false;
 		this.finishing = true;
@@ -624,6 +666,7 @@ export class Match {
 	});
 
 	private paint(pen: Pen): void {
+		if (this.rewatching) return;
 		if (this.phase === 'line' && this.editor) paintEditor(pen, this.editor);
 		else if (this.drawn) paintPlay(pen, linesOf(this.drawn));
 	}
