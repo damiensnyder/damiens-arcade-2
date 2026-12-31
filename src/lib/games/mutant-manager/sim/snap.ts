@@ -74,9 +74,10 @@ function prepare(s: Snap, setup: SnapSetup): void {
 	s.defenseStart = s.defense.map((p): Vec => [p.x, p.y]);
 	s.center = s.byId.get(center.id)!;
 	s.snapFrom = s.offenseStart[s.center.index];
-	s.snapAt = center.distance / C.SNAP_SPEED;
+	s.snapAt = Math.min(center.distance / C.SNAP_SPEED, C.SNAP_HANDS);
+	s.readyAt = C.SNAP_HANDS;
 	s.holder = s.snapTaker;
-	s.heldSince = s.snapAt + C.SNAP_SECURE;
+	s.heldSince = s.readyAt;
 	s.order = s.offense.map((p) => p.index).sort((a, b) => s.offense[a].x - s.offense[b].x || a - b);
 	s.counted = s.offense.map(
 		(p) =>
@@ -174,7 +175,7 @@ function frame(s: Snap): (number | null)[] {
 
 function accelerate(s: Snap, p: Player, v: Vec): void {
 	// he waits for the snap and gets a grip on it before he goes anywhere
-	let [vx, vy] = p === s.snapTaker && s.t < s.snapAt + C.SNAP_SECURE - 1e-9 ? [0, 0] : v;
+	let [vx, vy] = p === s.snapTaker && s.t < s.readyAt - 1e-9 ? [0, 0] : v;
 	const top = p.top * (isLooking(s, p) ? C.LOOKING_SPEED : 1);
 	const speed = hypot(vx, vy);
 	if (speed > top) {
@@ -251,6 +252,7 @@ function move(s: Snap): void {
 	for (const p of s.players) {
 		p.x += p.vx * C.DT;
 		p.y += p.vy * C.DT;
+		if (hypot(p.vx, p.vy) > C.SET_SPEED) p.movedAt = s.t;
 	}
 }
 

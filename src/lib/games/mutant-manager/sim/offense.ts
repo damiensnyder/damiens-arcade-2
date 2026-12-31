@@ -84,13 +84,34 @@ function findOpen(s: Snap, p: Player): Vec {
 }
 const OPEN_DIRECTIONS = Array.from({ length: 12 }, (_, k) => heading(k * 30));
 
+/** Is his man near enough for a fake, without a step up toward the line? */
+const meets = (p: Player, to: Player) =>
+	hypot(to.x - p.x, Math.min(to.y - p.y, 0)) <= C.HANDOFF_RANGE;
+
+/** On a reverse, he hands it over as they pass each other, though he was to meet the other man farther on. */
+function passingBy(s: Snap, p: Player): boolean {
+	const next = p.queue[0];
+	if (s.holder !== p || p === s.snapTaker || s.caught || next?.op !== 'handoff') return false;
+	const gap = distance(s.byId.get(next.to)!, p);
+	const before = p.memory.lastGap ?? gap;
+	p.memory.lastGap = gap;
+	return gap <= C.REVERSE_RANGE && gap > before;
+}
+
+function fakeTo(s: Snap, p: Player, to: Player): void {
+	s.fakeUntil = s.t + C.FAKE_SHOWS;
+	s.fakeTo = to;
+	p.passer = true;
+	s.log({ type: 'fake', from: p.index, to: to.index });
+}
+
 function act(s: Snap, p: Player, step: Step): Vec | null {
 	const h = s.holder;
 	const mine = h === p;
-	// the snap is still on its way
+	// he hasn't got a grip on the snap yet
 	if (
 		mine &&
-		s.t < s.snapAt - 1e-9 &&
+		s.t < s.readyAt - 1e-9 &&
 		(step.op === 'handoff' ||
 			step.op === 'pitch' ||
 			step.op === 'fake' ||
@@ -110,6 +131,15 @@ function act(s: Snap, p: Player, step: Step): Vec | null {
 				hurried(s, p, C.DROP_SPACE)
 			)
 				return null;
+			// the man he is to fake to is there already, so he does it on the way
+			if (mine && s.t >= s.readyAt && !s.thrown && p.queue[0]?.op === 'fake') {
+				const to = s.byId.get(p.queue[0].to)!;
+				if (to !== p && meets(p, to)) {
+					p.queue.shift();
+					fakeTo(s, p, to);
+				}
+			}
+			if (passingBy(s, p)) return null;
 			return mine && s.t >= s.snapAt && isRunner(s, p)
 				? followPath(s, p, s.ballX + step.x, s.los + step.y, false, outlook(s, p, p.queue)[0])
 				: runTo(s, p, step, outlook(s, p, p.queue)[0]);
@@ -165,7 +195,8 @@ function act(s: Snap, p: Player, step: Step): Vec | null {
 				}
 			}
 			if (waited > 2.5) return null;
-			if (gap <= C.HANDOFF_RANGE && (p.y < s.los || to.y <= p.y + 1e-6)) {
+			const reach = p === s.snapTaker || s.caught ? C.HANDOFF_RANGE : C.REVERSE_RANGE;
+			if (gap <= reach && (p.y < s.los || to.y <= p.y + 1e-6)) {
 				s.give(to);
 				s.handedOff = true;
 				s.handedFrom = { player: p, at: s.t };
@@ -195,15 +226,12 @@ function act(s: Snap, p: Player, step: Step): Vec | null {
 			// he never steps up to the line or runs after his man: once the man is going away, the fake is made
 			const y = Math.min(to.y, p.y);
 			const gap = distance(to, p);
-			const near = hypot(to.x - p.x, y - p.y) <= C.HANDOFF_RANGE;
+			const near = meets(p, to);
 			const waited = s.t - p.startedAt;
-			const leaving = gap > (p.memory.fakeGap ?? gap) + 1e-6;
-			p.memory.fakeGap = gap;
+			const leaving = gap > (p.memory.lastGap ?? gap) + 1e-6 || (to.vy > 1 && to.y > p.y - 0.3);
+			p.memory.lastGap = gap;
 			if (((near || leaving) && waited >= C.FAKE_MESH) || waited > 2) {
-				s.fakeUntil = s.t + C.FAKE_SHOWS;
-				s.fakeTo = to;
-				p.passer = true;
-				s.log({ type: 'fake', from: p.index, to: to.index });
+				fakeTo(s, p, to);
 				return null;
 			}
 			return near ? STILL : approach(p, to.x, y, 1);

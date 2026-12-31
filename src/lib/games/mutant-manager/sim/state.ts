@@ -27,8 +27,8 @@ export interface StepMemory {
 	anyOpenSince?: Map<number, number>;
 	scrambleCheckAt?: number;
 	anyCheckAt?: number;
-	/** Faking a handoff: how far off his man was a moment ago. */
-	fakeGap?: number;
+	/** Faking a handoff, or making one on the move: how far off his man was a moment ago. */
+	lastGap?: number;
 	/** Finding open space. */
 	openCheckAt?: number;
 	openSpot?: Vec;
@@ -69,6 +69,9 @@ export class Player {
 	/** Where the line he is running along starts, and the last point he ran through. */
 	legFrom: Vec | null = null;
 	cutAt: Vec | null = null;
+
+	/** When he last moved too fast to throw with his feet set. */
+	movedAt = -9;
 
 	/** Running with the ball, wherever there is room. */
 	runningFree = false;
@@ -224,6 +227,9 @@ export class Snap {
 	snapFrom: Vec = [0, 0];
 	/** When the snap gets to the man taking it. */
 	snapAt = 0;
+	/** When the ball leaves the center, and when the man taking it can do something with it. */
+	snappedAt = 0;
+	readyAt = 0;
 	ball: Ball | null = null;
 
 	thrown = false;
