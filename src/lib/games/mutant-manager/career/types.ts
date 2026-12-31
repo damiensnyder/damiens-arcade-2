@@ -124,6 +124,8 @@ export interface Career {
 	evenFrom: number;
 	/** The first year whose touchdowns start at 3 points in the leagues that are settled without playing. */
 	threesFrom: number;
+	/** And the first in which those leagues go by the mercy rule as it is now. */
+	reachFrom: number;
 	/** The league's teams in the order the schedule is made from. */
 	order: string[];
 	/** This season's games: "week-number", "p<round>-number" in the playoffs, "c<round>" in the cup. */
