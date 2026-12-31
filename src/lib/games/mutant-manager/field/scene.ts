@@ -67,6 +67,8 @@ export interface Scene {
 	paint(pen: Pen): void;
 	/** Counts the times the ball changed hands, after which the camera swings around. */
 	readonly turns: number;
+	/** The camera jumped to another moment, so it doesn't swing. */
+	readonly cut: boolean;
 	tick(seconds: number): void;
 }
 

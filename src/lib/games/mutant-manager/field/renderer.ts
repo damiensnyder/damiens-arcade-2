@@ -58,7 +58,7 @@ export class Ground {
 		this.turns = scene.turns;
 		if (before === null || before === scene.turns) return false;
 		if ((scene.turns - before) % 2) this.turned = !this.turned;
-		this.left = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1;
+		this.left = scene.cut || matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1;
 		return true;
 	}
 

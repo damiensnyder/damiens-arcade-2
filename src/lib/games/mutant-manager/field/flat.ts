@@ -70,7 +70,8 @@ export class FlatField implements Renderer {
 		if (!look) return;
 		const s = (this.yard = width / (2 * halfWidth(scene.size) + MARGIN));
 		ground.paintInk(scene);
-		if (ground.turn(scene) && this.top !== null) this.top = height / s - 40 - this.top;
+		if (ground.turn(scene) && this.top !== null)
+			this.top = scene.cut ? null : height / s - 40 - this.top;
 		const to = this.aim(scene);
 		this.top = this.top === null ? to : lerp(this.top, to, 1 - Math.exp(-seconds * 3));
 		const swing = ground.swing(seconds);

@@ -446,7 +446,8 @@ export class SolidField implements Renderer {
 		}
 		if (ground.turn(scene)) {
 			this.field.rotation.z = ground.turned ? Math.PI : 0;
-			if (this.at) this.at[0] = -40 - this.at[0];
+			if (scene.cut) this.at = null;
+			else if (this.at) this.at[0] = -40 - this.at[0];
 		}
 		const to = this.aim(scene);
 		const k = 1 - Math.exp(-seconds * 3);

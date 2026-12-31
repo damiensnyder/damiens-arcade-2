@@ -88,7 +88,7 @@
 			</p>
 			<p>
 				Here’s another thing that’s different: touchdowns aren’t always worth the same amount. A
-				player’s first touchdown is worth 1 point, their second is worth 2, and so on. So if your
+				player’s first touchdown is worth 3 points, their second is worth 4, and so on. So if your
 				player has a few touchdowns already, you’ll want to try to get them some more.
 			</p>
 			<p>You try calling the offense, and I’ll call the defense.</p>

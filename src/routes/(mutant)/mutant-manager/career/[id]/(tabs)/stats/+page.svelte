@@ -18,6 +18,7 @@
 		name: string;
 		value: (row: Row) => number;
 		decimals?: number;
+		unit?: string;
 	}
 	interface Category {
 		name: string;
@@ -29,10 +30,15 @@
 	}
 
 	const plain = (name: string, stat: Stat): Column => ({ name, value: (r) => r.of(stat) });
-	const ratio = (name: string, top: Stat, bottom: Stat, decimals = 1, times = 1): Column => ({
+	const ratio = (name: string, top: Stat, bottom: Stat, decimals = 1): Column => ({
 		name,
 		decimals,
-		value: (r) => (r.of(bottom) ? (r.of(top) / r.of(bottom)) * times : 0)
+		value: (r) => (r.of(bottom) ? r.of(top) / r.of(bottom) : 0)
+	});
+	const percentage = (name: string, top: Stat, bottom: Stat): Column => ({
+		name,
+		unit: '%',
+		value: (r) => (r.of(bottom) ? (r.of(top) / r.of(bottom)) * 100 : 0)
 	});
 	const total = (name: string, ...stats: Stat[]): Column => ({
 		name,
@@ -49,7 +55,7 @@
 				GAMES,
 				plain('Completions', 'completions'),
 				plain('Attempts', 'attempts'),
-				ratio('Comp %', 'completions', 'attempts', 0, 100),
+				percentage('Comp %', 'completions', 'attempts'),
 				plain('Yards', 'passYards'),
 				ratio('Yards / att', 'passYards', 'attempts'),
 				plain('TDs', 'passTouchdowns'),
@@ -89,7 +95,7 @@
 			columns: [
 				GAMES,
 				plain('Tackles', 'tackles'),
-				plain('For a loss', 'tacklesForLoss'),
+				plain('Tackles for loss', 'tacklesForLoss'),
 				plain('Breakups', 'breakups'),
 				plain('Interceptions', 'interceptions'),
 				plain('Forced fumbles', 'forced')
@@ -160,8 +166,8 @@
 				<tr class:mine={row.team === career.city}>
 					<td><b>{row.mutant.name}</b></td>
 					<td class="team" style={teamStyle(row.team)}>{row.team}</td>
-					{#each category.columns as { name, value, decimals }, i (name)}
-						<td class:on={i === sorted}>{number(value(row), decimals)}</td>
+					{#each category.columns as { name, value, decimals, unit = '' }, i (name)}
+						<td class:on={i === sorted}>{number(value(row), decimals)}{unit}</td>
 					{/each}
 				</tr>
 			{/each}

@@ -291,9 +291,10 @@ export const ANTICIPATE_PER_EYES = 0.04;
 export const ANTICIPATE_SIDEWAYS = 0.8;
 export const PURSUIT_LEAD = 1;
 export const PURSUIT_LEAD_YARDS = 8;
-/** Men lined up this close to the ball aren't counted by a defender who passes receivers off, until he sees who blocks. */
+/** Men lined up this close to the ball aren't counted by a defender who passes receivers off, until they're this far downfield. */
 export const COUNTED_X = 4;
 export const COUNTED_Y = 2;
+export const COUNTED_DEEP = 1.5;
 
 // --- running with the ball
 export const LOOKAHEAD = 3;

@@ -77,6 +77,7 @@ export function createCareer({ city, league, size, isNew, seed }: NewCareer): Ca
 		past: [],
 		cups: 0,
 		evenFrom: 1,
+		threesFrom: 1,
 		news: [],
 		from: null,
 		joiningBonus: 0,
