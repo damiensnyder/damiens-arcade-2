@@ -39,7 +39,7 @@ export const REACTION_PER_EYES = 0.05;
 export const RUN_READ = 0.7;
 export const RUN_READ_PER_EYES = 0.1;
 export const FAKE_SHOWS = 1.2;
-export const FAKE_MESH = 0.3;
+export const FAKE_MESH = 0.1;
 export const BITE = 0.95;
 export const BITE_PER_EYES = 0.12;
 /** A runner this near the line draws everyone within reach sideways, whatever they were told. */
@@ -118,8 +118,11 @@ export const LEAD_WIDE = { look: 1, up: 2, limit: 12, range: 14, ahead: 5 };
 
 // --- the snap and handoffs
 export const SNAP_SPEED = 12;
-export const SNAP_SECURE = 0.18;
+/** This long after the snap, however far back he is, he has the ball and can move or hand it off. */
+export const SNAP_HANDS = 0.2;
 export const HANDOFF_RANGE = 1.5;
+/** On a reverse, with both men on the move. */
+export const REVERSE_RANGE = 2.3;
 export const CLEAR_OUT_TIME = 0.5;
 
 // --- passing
@@ -131,8 +134,13 @@ export const LOB = 0.7;
 export const LONGEST_FLIGHT = 4;
 /** The least time from getting hold of the ball to letting go of it. */
 export const WINDUP = 0.3;
+/** The least time from the snap to a throw. His feet take longer to get ready than his hands. */
+export const SNAP_THROW = 0.9;
+/** As far as he can toss it back to somebody without setting his feet. */
+export const TOSS = 8;
 /** A passer sets his feet before he throws (he slows down to this), unless a free defender is this close. */
 export const SET_SPEED = 1;
+export const SET_TIME = 0.25;
 export const SET_SPACE = 2.3;
 /** One this close, and he looks for his hot routes. */
 export const HOT_SPACE = 4;

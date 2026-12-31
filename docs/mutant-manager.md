@@ -22,9 +22,9 @@ How men move and throw:
 
 - A man follows the lines drawn for him. He slows down for a cut by as much as the turn and his Feet ask for, and comes out of it within about half a yard of the point (`sim/route.ts`).
 - The passer knows his men's routes, so he throws to where a man will be after his cut. The receiver finishes the cut before he goes to the ball.
-- A throw takes at least 0.3 seconds from getting the ball, and the passer sets his feet first unless a free rusher is on him. The longer the ball will hang, the more room he wants to see. Moving away from the target costs him speed and range, and moving any way costs him accuracy.
+- The man who takes the snap can move, hand off or toss the ball 0.2 seconds after it, however far back he is. A throw takes longer: at least 0.9 seconds from the snap, or 0.3 from getting the ball later in the play, and he sets his feet for a quarter of a second first unless a free rusher is on him. The longer the ball will hang, the more room he wants to see. Moving away from the target costs him speed and range, and moving any way costs him accuracy.
 - He takes his reads in order, at the same pace with or without a rusher. A read "if pressured" (`p4?` in a `RawPlay`) is a hot route: it costs no time while nobody is after him, and counts once a free rusher is within `HOT_SPACE`.
-- On a fake he waits for the back or drops to him, but never follows him toward the line. The fake is made once the back is close, or on his way past.
+- He fakes to the back as soon as they are close, on his drop too, and goes on with it. He may drop to meet him, but never follows him toward the line. On a reverse, the ball changes hands as the two men pass each other, even short of the point drawn.
 - An interception or a lost fumble goes on with a return (`sim/returns.ts`): the same men at the same moment, seen from the other side. It is `then` in the `SnapResult`, and the first thing on the other team's drive, so drives still take turns. Practice stops at the turnover.
 
 `sim/game.ts` has the rules around a snap, `career/rules.ts` those of a season, and `career/finances.ts` the money. `career/upgrade.ts` reads careers saved before these rules. The schedules of their seasons were made another way, so `evenFrom` says from which year on the present one holds.

@@ -40,6 +40,7 @@ export function turnOver(
 	s.center = s.offense[0];
 	s.snapTaker = p;
 	s.snapAt = -9;
+	s.snappedAt = s.readyAt = -9;
 	s.give(p);
 	s.thrown = s.caught = true;
 	s.caughtAt = 0;

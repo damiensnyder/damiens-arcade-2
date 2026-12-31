@@ -364,8 +364,8 @@ export const hurried = (s: Snap, p: Player, space = C.SET_SPACE) =>
 
 /** The ball is ready to go, and his feet are set unless there's no time for that. */
 function readyToThrow(s: Snap, p: Player): boolean {
-	if (s.t < s.heldSince + C.WINDUP - 1e-9) return false;
-	return hypot(p.vx, p.vy) <= C.SET_SPEED || hurried(s, p);
+	if (s.t < Math.max(s.heldSince + C.WINDUP, s.snappedAt + C.SNAP_THROW) - 1e-9) return false;
+	return s.t - p.movedAt >= C.SET_TIME - 1e-9 || hurried(s, p);
 }
 
 export function lookToPass(s: Snap, p: Player, step: PassStep): Vec | null {
@@ -386,7 +386,9 @@ export function lookToPass(s: Snap, p: Player, step: PassStep): Vec | null {
 			throwBall(s, p, q, planBackward(s, p, q));
 			return null;
 		}
-		if (!readyToThrow(s, p)) return [0, 0];
+		// a toss takes his hands, not his feet
+		const toss = back && distance(q, p) <= C.TOSS;
+		if (toss ? s.t < s.heldSince - 1e-9 : !readyToThrow(s, p)) return [0, 0];
 		const plan = back ? planBackward(s, p, q) : p.y < s.los ? planThrow(s, p, q) : null;
 		if (plan) {
 			p.passer ||= !back;
