@@ -5,8 +5,8 @@
 //   After an interception or a lost fumble the other team's drive begins with the return, and goes on from wherever that
 //   ends. A return that scores is all of that drive.
 //   A man's first touchdown is worth 3, his second 4, and so on. A safety is worth 1 to the defense.
-//   It ends early once a team is nine ahead after an even number of drives, and goes on while it's tied after nine. The home
-//   team doesn't play its ninth if it's ahead by then.
+//   It ends early once the team that's behind can't catch up in the drives it has left, even if its best scorer gets into
+//   the end zone on all of them, and goes on while it's tied after nine.
 //   Without the mercy rule, whoever is behind after nine drives goes on for as long as they score.
 
 import type { Levels, TeamSize } from '../parts.js';
@@ -30,7 +30,6 @@ export const ENGINE = 4;
 export const START = 30;
 export const DRIVES = 9;
 export const DOWNS = 4;
-export const MERCY = 9;
 /** What a man's first touchdown of a game is worth. Each one after that is worth 1 more than his last. */
 export const TOUCHDOWN = 3;
 /** A game still tied after this many drives each is settled by a coin. */
@@ -126,18 +125,27 @@ function isBeaten({ score, drives }: Pick<GameState, 'score' | 'drives'>): boole
 	);
 }
 
+/** With the mercy rule: whether the team that's behind can't make up for it anymore. `drives` is how many each has had. */
+export function isOutOfReach(
+	{ score, touchdowns, touchdown }: Pick<GameState, 'score' | 'touchdowns' | 'touchdown'>,
+	drives: Pair<number>
+): boolean {
+	if (score[HOME] === score[AWAY]) return false;
+	const behind = score[HOME] < score[AWAY] ? HOME : AWAY;
+	const left = Math.max(DRIVES, ...drives) - drives[behind];
+	const next = touchdown + Math.max(...touchdowns[behind]);
+	const most = left * next + (left * (left - 1)) / 2;
+	return Math.abs(score[HOME] - score[AWAY]) > most;
+}
+
 /** Whether a game is decided now that this team's drive is over. */
 function isOver(
-	game: Pick<GameState, 'rules' | 'score' | 'drives' | 'drive'>,
+	game: Pick<GameState, 'rules' | 'score' | 'touchdowns' | 'touchdown' | 'drives' | 'drive'>,
 	offense: Team
 ): boolean {
-	const { mercyRule } = game.rules;
-	if (!mercyRule && isBeaten(game)) return true;
-	if (offense !== HOME)
-		return mercyRule && game.drive >= DRIVES * 2 - 1 && game.score[HOME] > game.score[AWAY];
-	const lead = Math.abs(game.score[HOME] - game.score[AWAY]);
-	if (game.drive >= LONGEST * 2) return true;
-	return mercyRule && (lead >= MERCY || (game.drive >= DRIVES * 2 && lead > 0));
+	if (offense === HOME && game.drive >= LONGEST * 2) return true;
+	const [home, away] = game.drives;
+	return game.rules.mercyRule ? isOutOfReach(game, [home.length, away.length]) : isBeaten(game);
 }
 
 /** Whether losing the ball now would be the end, so that there's no return. */

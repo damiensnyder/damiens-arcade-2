@@ -9,7 +9,7 @@ This was ported from the prototype page, version 1798496466-da4b. It reads what 
 - 9 a side is the main game. 7v7 and 11v11 are there too, for a career or for practice.
 - Each team gets nine drives of four downs, starting 30 yards out. The visitors start. There are no kicks.
 - A mutant's first touchdown is worth 3, the second 4, and so on. A safety is worth 1 to the defense.
-- The game is over early when a team is nine ahead after the home team's drive, and goes on while it's tied after nine drives. The home team doesn't play its ninth if it's ahead by then.
+- The game is over early once the team that's behind can't catch up in what's left of its nine drives, even if its best scorer gets into the end zone on every one. Safeties don't count for that. It goes on while it's tied after nine drives.
 - That is with the mercy rule on, as it usually is. With it off, a game only ends when the team that's behind has had at least nine drives, no fewer than the other team, and didn't score on its last one. It's a rule of the game (`Rules` in `sim/game.ts`), which a career takes from the settings.
 - Nine body parts have a level from 1 to 9. The higher ones cost much more to service. The cap is $50M in Tier III, $200M in Tier II and $1B in Tier I at 9 a side, and in proportion to the number of players otherwise.
 - A part costs 2.5 times its service, and the one it replaces brings in twice its own. A career starts with 10% of the cap.
@@ -27,7 +27,7 @@ How men move and throw:
 - He fakes to the back as soon as they are close, on his drop too, and goes on with it. He may drop to meet him, but never follows him toward the line. On a reverse, the ball changes hands as the two men pass each other, even short of the point drawn.
 - An interception or a lost fumble goes on with a return (`sim/returns.ts`): the same men at the same moment, seen from the other side. It is `then` in the `SnapResult`, and the first thing on the other team's drive, so drives still take turns. Practice stops at the turnover.
 
-`sim/game.ts` has the rules around a snap, `career/rules.ts` those of a season, and `career/finances.ts` the money. `career/upgrade.ts` reads careers saved before these rules. The schedules of their seasons were made another way, so `evenFrom` says from which year on the present one holds, and `threesFrom` the same for touchdowns worth 3 in the leagues that are settled without playing.
+`sim/game.ts` has the rules around a snap, `career/rules.ts` those of a season, and `career/finances.ts` the money. `career/upgrade.ts` reads careers saved before these rules. The schedules of their seasons were made another way, so `evenFrom` says from which year on the present one holds, and `threesFrom` and `reachFrom` the same for touchdowns worth 3 and the mercy rule in the leagues that are settled without playing.
 
 ## Where things are
 

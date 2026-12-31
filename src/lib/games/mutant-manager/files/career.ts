@@ -98,6 +98,7 @@ function careerSchema(size: TeamSize) {
 		form: z.record(number),
 		evenFrom: whole.optional(),
 		threesFrom: whole.optional(),
+		reachFrom: whole.optional(),
 		order: z.array(team).min(4).max(60),
 		games: z.record(played),
 		plays: z.object({ O: plays, D: plays }),

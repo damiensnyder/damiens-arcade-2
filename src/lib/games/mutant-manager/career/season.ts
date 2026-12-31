@@ -1,7 +1,7 @@
 // A league's season: who plays whom, the standings, and the playoffs. The league you're in is played snap by snap. The
 // others are settled drive by drive from how good each team is.
 
-import { DRIVES, MERCY, TOUCHDOWN, type Pair } from '../sim/game.js';
+import { DRIVES, TOUCHDOWN, isOutOfReach, type Pair } from '../sim/game.js';
 import { LEAGUE_IDS, PLANETS, capOf, type LeagueId, type Tier, LEAGUES } from '../teams/leagues.js';
 import { hash, randomFrom, shuffle } from '../random.js';
 import type { Mutant } from '../parts.js';
@@ -246,27 +246,34 @@ export function placeOf(career: Career, team: string): (Standing & { place: numb
 /** How likely a touchdown is somebody's first, second, ... of the game when it's scored. */
 const SCORERS = [0.08, 0.4, 0.68, 0.84, 0.96, 1];
 
+/** It was a lead of nine at first, however long there was to go. */
+const OLD_MERCY = 9;
+
 function settle(career: Career, id: LeagueId): Season {
-	const { seed, year, form, threesFrom } = career;
+	const { seed, year, form, threesFrom, reachFrom } = career;
 	const random = randomFrom(hash(`${id}${seed}q${year}`));
 	const threes = year >= threesFrom;
+	const reach = year >= reachFrom;
 	const first = threes ? TOUCHDOWN : 1;
 	const play = (g: Fixture): Pair<number> => {
 		const score: Pair<number> = [0, 0];
-		const touchdowns: Pair<number[]> = [[], []];
+		const touchdowns: Pair<number[]> = [SCORERS.map(() => 0), SCORERS.map(() => 0)];
 		for (let drive = 0; drive < DRIVES || score[0] === score[1]; drive++)
 			for (const i of [1, 0] as const) {
-				if (threes && !i && drive >= DRIVES - 1 && score[0] > score[1]) return score;
+				if (threes && !reach && !i && drive >= DRIVES - 1 && score[0] > score[1]) return score;
 				const better = form[i ? g.away : g.home] - form[i ? g.home : g.away];
 				const chance = 0.5 + better * 0.38 + (i ? 0 : 0.02);
 				if (random() < Math.min(0.8, Math.max(0.1, chance))) {
 					const u = random();
 					const who = SCORERS.findIndex((v) => u < v);
-					const before = touchdowns[i][who] ?? 0;
+					const before = touchdowns[i][who];
 					score[i] += first + before;
 					touchdowns[i][who] = before + 1;
 				}
-				if (i === 0 && Math.abs(score[0] - score[1]) >= MERCY) return score;
+				if (reach) {
+					const had: Pair<number> = [drive + 1 - i, drive + 1];
+					if (isOutOfReach({ score, touchdowns, touchdown: first }, had)) return score;
+				} else if (!i && Math.abs(score[0] - score[1]) >= OLD_MERCY) return score;
 			}
 		return score;
 	};
