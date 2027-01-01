@@ -6,7 +6,6 @@ import type { TeamSize } from '../parts.js';
 import {
 	CHANGE_COST,
 	aimAt,
-	aimCounting,
 	changesBetween,
 	half,
 	legalSpot,
@@ -434,9 +433,7 @@ export class Editor {
 				}
 			}
 			if (step.k === 'man' && id && !mine && step.by !== 'point') {
-				this.changeStep(path, 'man', (s) =>
-					Object.assign(s, (s.sw ? aimCounting : aimAt)(id, this.offense))
-				);
+				this.changeStep(path, 'man', (s) => Object.assign(s, aimAt(id, this.offense)));
 				return false;
 			}
 			const pointed =
@@ -523,9 +520,7 @@ export class Editor {
 				s.pt = spotOf(this.defense.players[id], this.offense);
 			});
 		else if (step?.k === 'man')
-			this.changeStep(path!, 'man', (s) =>
-				Object.assign(s, (s.sw ? aimCounting : aimAt)(id, this.offense))
-			);
+			this.changeStep(path!, 'man', (s) => Object.assign(s, aimAt(id, this.offense)));
 		return false;
 	}
 

@@ -509,7 +509,7 @@ export class Match {
 		this.now = stadium.moment;
 		stadium.cutTo(last!);
 		stadium.set = false;
-		stadium.show(last!.result, true);
+		stadium.show(last!.result);
 		this.rewatching = true;
 	}
 	private goOn(): void {

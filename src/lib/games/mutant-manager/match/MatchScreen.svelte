@@ -49,7 +49,7 @@
 	const round = $derived(Math.ceil(match.drive / 2));
 	const note = $derived.by(() => {
 		if (match.rewatching) return '';
-		if (match.scorer) return `No. ${match.scorer.man + 1}, +${match.scorer.points}`;
+		if (match.scorer) return `#${match.scorer.man + 1}, +${match.scorer.points}`;
 		if (match.result || lesson) return '';
 		return `Drive ${round}` + (round > DRIVES ? '' : ` of ${DRIVES}`);
 	});

@@ -1006,7 +1006,7 @@ export class Practice {
 			if (overloaded) {
 				if (this.view !== 'play') this.go('play');
 				this.editor.pick(overloaded);
-				this.message = `No. ${numberOf(overloaded)} doesn’t have the Brains for all of this.`;
+				this.message = `#${numberOf(overloaded)} doesn’t have the Brains for all of this.`;
 				return false;
 			}
 		}

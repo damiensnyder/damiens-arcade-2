@@ -200,7 +200,6 @@ export interface Picture {
 	} | null;
 	/** The offense left to right, and which of them count as receivers. */
 	order: readonly number[];
-	counted: readonly boolean[];
 }
 
 export class Snap {
@@ -276,7 +275,6 @@ export class Snap {
 
 	history: Picture[] = [];
 	order: number[] = [];
-	counted: boolean[] = [];
 
 	events: SnapEvent[] = [];
 	result: { outcome: Outcome; carrier: Player | null; x: number; y: number } | null = null;

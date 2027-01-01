@@ -46,7 +46,7 @@
 					class="man"
 					class:picked={picked === i}
 					aria-pressed={picked === i}
-					aria-label="Number {i + 1}, {mutant.name}"
+					aria-label="#{i + 1}, {mutant.name}"
 					disabled={!canPick(i)}
 					onclick={() => onpick(i)}
 				>
@@ -57,7 +57,7 @@
 					class="man"
 					class:scorer={scorer === i}
 					role="img"
-					aria-label="Number {i + 1}, {mutant.name}, {scored} {scored === 1
+					aria-label="#{i + 1}, {mutant.name}, {scored} {scored === 1
 						? 'touchdown'
 						: 'touchdowns'}"
 				>

@@ -55,17 +55,11 @@ function pursue(s: Snap, d: Player, seen: Picture): Vec {
 // --- coverage
 
 /** The man he covers: the one he was given, or whoever is now that many from the side. */
-function assignedTo(s: Snap, d: Player, step: ManStep | SpyStep, seen: Picture): number {
+function assignedTo(s: Snap, step: ManStep | SpyStep, seen: Picture): number {
 	const { who } = step;
 	if (!('switching' in step && step.switching) || (who.by !== 'L' && who.by !== 'R'))
 		return indexOf(s, who, seen);
-	const live = seen.order.filter((i) => seen.counted[i]);
-	if (who.by === 'R') live.reverse();
-	if (who.n <= live.length) return live[who.n - 1];
-	if (!live.length) return indexOf(s, { by: 'ball' }, seen);
-	// too few of them: the nearest
-	const gap = (i: number) => hypot(seen.offense[i * 4] - d.x, seen.offense[i * 4 + 1] - d.y);
-	return live.reduce((a, b) => (gap(b) < gap(a) || (gap(b) === gap(a) && b < a) ? b : a));
+	return seen.order[indexOf(s, who)];
 }
 
 function cover(
@@ -186,7 +180,7 @@ function act(s: Snap, d: Player, step: Step, seen: Picture): Vec | null {
 			return chase(d, x + rushOffset(s, d), y);
 		}
 		case 'man': {
-			const i = assignedTo(s, d, step, seen);
+			const i = assignedTo(s, step, seen);
 			if (seen.holder === i) return pursue(s, d, seen);
 			// a man who hangs back behind the line is watched, not covered
 			const hangsBack =
@@ -197,7 +191,7 @@ function act(s: Snap, d: Player, step: Step, seen: Picture): Vec | null {
 			return hangsBack ? mirror(s, d, i, seen) : cover(s, d, i, step.leverage, step.depth, seen);
 		}
 		case 'spy':
-			return mirror(s, d, assignedTo(s, d, step, seen), seen);
+			return mirror(s, d, assignedTo(s, step, seen), seen);
 		case 'zone': {
 			m.home ??= [d.x, d.y];
 			m.man = zoneMan(s, d, step.box, step.mode === 'hold', seen);

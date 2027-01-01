@@ -95,21 +95,13 @@ export function changesBetween(before: readonly Step[], after: readonly Step[]):
 
 // ---------- who a step is about
 
-/** Who a man lined up like this counts when he passes receivers off: not the passer, nor anyone right by the ball. */
-export function counted(offense: PlayModel): [PlayerId, Spot][] {
-	const others = fromLeft(offense).filter(([id]) => id !== offense.ball);
-	const away = others.filter(([, [x, y]]) => Math.abs(x) > 4 || y < -2);
-	return away.length ? away : others;
-}
-
 /** The man a defender covers. */
 export function targetOf(t: ManStep, offense: PlayModel): PlayerId | null {
 	if (t.by === 'ball') return offense.ball!;
 	if (t.by === 'point' && t.pt) return nearest(fromLeft(offense), t.pt);
-	const list = t.sw ? counted(offense) : fromLeft(offense);
-	const n = t.sw ? Math.min(t.n, list.length) : t.n;
-	if (t.by === 'left') return list[n - 1]?.[0] ?? null;
-	if (t.by === 'right') return list[list.length - n]?.[0] ?? null;
+	const list = fromLeft(offense);
+	if (t.by === 'left') return list[t.n - 1]?.[0] ?? null;
+	if (t.by === 'right') return list[list.length - t.n]?.[0] ?? null;
 	return null;
 }
 
@@ -117,34 +109,13 @@ export function nearest(men: readonly [PlayerId, Spot][], to: Spot): PlayerId {
 	return men.reduce((best, m) => (apart(m[1], to) < apart(best[1], to) ? m : best))[0];
 }
 
-/** Receivers are counted from the nearer sideline. */
+/** Everybody is counted from the nearer sideline. */
 export function aimAt(id: PlayerId, offense: PlayModel): Target {
 	const men = fromLeft(offense);
 	const i = men.findIndex((m) => m[0] === id);
 	return i < (men.length + 1) / 2
 		? { by: 'left', n: i + 1, pt: null }
 		: { by: 'right', n: men.length - i, pt: null };
-}
-
-/**
- * The same for a man who passes receivers off. One who isn't counted gets a plain assignment, or with `close` the
- * counted man closest to him.
- */
-export function aimCounting(
-	id: PlayerId,
-	offense: PlayModel,
-	close = false
-): Target & { sw?: boolean } {
-	const men = counted(offense);
-	const of = men.findIndex((m) => m[0] === id);
-	if (of < 0 && !close) return { sw: false, ...aimAt(id, offense) };
-	const by = of < 0 ? nearest(men, offense.players[id].align) : id;
-	const i = men.findIndex((m) => m[0] === by);
-	const right = men.length - 1 - i;
-	const MOST = 5;
-	return i <= right
-		? { by: 'left', n: Math.min(MOST, i + 1), pt: null }
-		: { by: 'right', n: Math.min(MOST, right + 1), pt: null };
 }
 
 /** Where the defender stands who a blocker is given by count, left or right of the center. */

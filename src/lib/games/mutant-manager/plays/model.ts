@@ -68,7 +68,7 @@ export type ManStep = Target & {
 	lev: Leverage;
 	depth: Depth;
 	run: boolean;
-	/** Counts receivers the way they line up and passes them off to the next man. */
+	/** Stays on whoever is that many from the side, and passes a man off once he has crossed another. */
 	sw?: boolean;
 };
 export type ZoneStep = {
@@ -196,7 +196,7 @@ export function spotOf(man: PlacedMan, offense: PlayModel | null): Spot {
 	return [clamp(over[0] + (man.ox ?? 0), -max, max), man.align[1]];
 }
 
-/** Receivers are counted from the nearer sideline, so with 9 men there are 1 to 5 from the left and 1 to 4 from the right. */
+/** Everybody is counted from the nearer sideline, so with 9 men there are 1 to 5 from the left and 1 to 4 from the right. */
 function nearSide<T extends Target>(t: T, size: TeamSize): T {
 	const middle = (size + 1) / 2;
 	if (t.by === 'left' && t.n > middle) {
@@ -540,9 +540,8 @@ function readStep(line: string, size: TeamSize): Step | null {
 			return t.includes('run') ? { k: 'spy', run: true } : { k: 'spy' };
 		case 'man': {
 			const s = makeStep('man');
-			if (t.includes('switch'))
-				Object.assign(s, { by: t[0][0] === 'L' ? 'left' : 'right', n: +t[0].slice(1), sw: true });
-			else Object.assign(s, readTarget(t[0], size));
+			Object.assign(s, readTarget(t[0], size));
+			if (t.includes('switch')) s.sw = true;
 			readCoverage(s, t.slice(1));
 			return s;
 		}
@@ -643,7 +642,7 @@ function mirrorStep(s: Step, size: TeamSize): Step {
 			const m: ManStep = { ...s, pt: s.pt && flipSpot(s.pt) };
 			if (s.by === 'left') m.by = 'right';
 			else if (s.by === 'right') m.by = 'left';
-			return m.sw ? m : nearSide(m, size);
+			return nearSide(m, size);
 		}
 		case 'zone':
 			return s.box ? { ...s, box: flipArea(s.box), open: flipOpen(s.open) } : { ...s };

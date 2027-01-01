@@ -106,13 +106,8 @@ function manOf(step: ManStep, look: Look): number {
 					: best,
 			0
 		);
-	let order = look.order;
-	if (step.switching) {
-		order = order.filter((i) => look.rest.includes(i));
-		if (!order.length) order = look.order.filter((i) => i !== look.passer);
-	}
-	const n = Math.min(who.n, order.length);
-	return order[who.by === 'L' ? n - 1 : order.length - n];
+	const { order } = look;
+	return order[who.by === 'L' ? who.n - 1 : order.length - who.n];
 }
 
 type Job = Extract<Step, { op: 'man' | 'zone' | 'rush' | 'tackle' | 'spy' }>;
