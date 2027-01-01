@@ -27,6 +27,7 @@ import {
 	idsOf,
 	makeStep,
 	maxX,
+	placesOf,
 	round1,
 	sizeOf,
 	spotOf,
@@ -123,10 +124,11 @@ export class Editor {
 	}
 	/** Where the man is when he gets to a step. */
 	where(path: Path): { at: Spot; before: Spot | null } {
-		return whereAt(this.me!, path, this.offense);
+		return whereAt(this.me!, path, this.placeOf(this.man!));
 	}
 	placeOf(id: PlayerId): Spot {
-		return spotOf(this.play.players[id], this.offense);
+		if (this.side === 'O') return spotOf(this.play.players[id], this.offense);
+		return placesOf(this.play, this.offense, this.held)[numberOf(id) - 1].at;
 	}
 	brainsOf(id: PlayerId): { used: number; has: number } {
 		return {
@@ -591,7 +593,7 @@ export class Editor {
 			drag.moved = true;
 			this.host.remember?.();
 		}
-		const now = this.placeOf(id);
+		const now = spotOf(this.play.players[id], this.offense);
 		if (to[0] === now[0] && to[1] === now[1]) return;
 		const play = structuredClone(this.play);
 		moveMan(play, id, to, this.side, now);
@@ -604,11 +606,31 @@ export class Editor {
 	}
 
 	release = (): void => {
-		const { drag } = this;
+		const { drag, held } = this;
 		this.drag = null;
+		if (held && this.side === 'D') this.settle(held);
 		if (drag?.kind === 'area' && drag.start && drag.pick) this.pick(drag.pick);
 		if (drag?.kind === 'point' && drag.still) this.host.forget?.();
 	};
+
+	/** A defender who was put on the wrong side of another one lines up over the man who's closest from now on. */
+	private settle(id: PlayerId): void {
+		const { offense } = this;
+		const at = spotOf(this.play.players[id], offense);
+		const off = (play: PlayModel) =>
+			Math.abs(placesOf(play, offense)[numberOf(id) - 1].at[0] - at[0]);
+		if (!this.play.players[id].over || off(this.play) < 0.01) return;
+		const men = fromLeft(offense).map(([, [x]], i) => ({
+			over: `O${i + 1}`,
+			ox: round1(at[0] - x)
+		}));
+		men.sort((a, b) => Math.abs(a.ox) - Math.abs(b.ox));
+		for (const place of men) {
+			const play = structuredClone(this.play);
+			Object.assign(play.players[id], place);
+			if (off(play) < 0.1) return this.host.save(play);
+		}
+	}
 
 	/** Where the end of a route is drawn that goes on, and its last point. */
 	goEnd(step: Step, path: Path): { from: Spot; to: Spot } | null {

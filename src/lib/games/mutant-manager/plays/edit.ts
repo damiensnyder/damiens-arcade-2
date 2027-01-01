@@ -48,9 +48,9 @@ export function stepAt(steps: Step[], path: Path): Step | null {
 export function whereAt(
 	man: PlacedMan,
 	path: Path,
-	offense: PlayModel | null
+	start: Spot
 ): { at: Spot; before: Spot | null } {
-	let at = spotOf(man, offense);
+	let at = start;
 	let before: Spot | null = null;
 	let list = man.steps;
 	for (let depth = 0; depth < path.length; depth += 2) {

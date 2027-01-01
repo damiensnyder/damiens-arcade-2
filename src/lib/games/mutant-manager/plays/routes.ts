@@ -2,7 +2,15 @@
 
 import type { TeamSize } from '../parts.js';
 import type { PlayerId } from '../sim/play.js';
-import { goDirection, idsOf, spotOf, type PlayModel, type Spot, type Step } from './model.js';
+import {
+	goDirection,
+	idsOf,
+	placesOf,
+	spotOf,
+	type PlayModel,
+	type Spot,
+	type Step
+} from './model.js';
 
 export interface Line {
 	id: PlayerId;
@@ -117,8 +125,9 @@ export function defenseLines(m: PlayModel, offense: PlayModel): DefenseLines {
 			}
 		}
 	};
-	for (const id of idsOf(m)) {
-		const spot = spotOf(m.players[id], offense);
+	const places = offense && placesOf(m, offense);
+	for (const [i, id] of idsOf(m).entries()) {
+		const spot = places?.[i].at ?? spotOf(m.players[id], null);
 		out.spots.push(spot);
 		follow(m.players[id].steps, spot);
 	}

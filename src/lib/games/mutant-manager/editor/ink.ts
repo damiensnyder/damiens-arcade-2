@@ -143,7 +143,7 @@ function paintScript(pen: Pen, editor: Editor, id: PlayerId): void {
 			}
 		}
 	};
-	const at = pen.spot(spotOf(play.players[id], offense));
+	const at = pen.spot(editor.placeOf(id));
 	follow(play.players[id].steps, at, null, [], false);
 }
 

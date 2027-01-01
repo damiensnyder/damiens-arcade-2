@@ -2,6 +2,7 @@
 // `fromRaw` and `toRaw` go between the two. The field names here are those of exported playbooks, so they stay as they are.
 
 import { FIELD_WIDTH, type TeamSize } from '../parts.js';
+import { keepSides, type Over } from '../sim/spots.js';
 import type { PlayerId, RawAlign, RawPlay, RawPlayer, RawStep } from '../sim/play.js';
 
 export type Side = 'O' | 'D';
@@ -185,15 +186,46 @@ export function fromLeft(offense: PlayModel): [PlayerId, Spot][] {
 		.sort((p, q) => p[1][0] - q[1][0] || p[1][1] - q[1][1]);
 }
 
+/** Who a defender lines up over, and his place from the left, from 1. */
+export function manUnder(man: PlacedMan, offense: PlayModel): { id: PlayerId; nth: number } | null {
+	if (!man.over) return null;
+	const men = fromLeft(offense);
+	const i =
+		man.over === 'ball' ? men.findIndex(([id]) => id === offense.ball) : +man.over.slice(1) - 1;
+	return men[i] ? { id: men[i][0], nth: i + 1 } : null;
+}
+
 /** Where a man lines up. One who lines up over somebody needs the offense for that. */
 export function spotOf(man: PlacedMan, offense: PlayModel | null): Spot {
 	if (!man.over || !offense) return [man.align[0], man.align[1]];
-	const over =
-		man.over === 'ball'
-			? offense.players[offense.ball!].align
-			: (fromLeft(offense)[+man.over.slice(1) - 1]?.[1] ?? [0, 0]);
+	const under = manUnder(man, offense);
+	const over = under ? offense.players[under.id].align : [0, 0];
 	const max = maxX(sizeOf(offense));
 	return [clamp(over[0] + (man.ox ?? 0), -max, max), man.align[1]];
+}
+
+/** Who each defender lines up over, and where everybody stands, once two of them aren't past each other. */
+export function placesOf(
+	defense: PlayModel,
+	offense: PlayModel,
+	/** Who is being dragged, and goes anywhere. */
+	dragged: PlayerId | null = null,
+	/** Where the offense stands, if it isn't where it was drawn. */
+	standing: (id: PlayerId) => number = (id) => offense.players[id].align[0]
+): { at: Spot; over: Over | null }[] {
+	const max = (FIELD_WIDTH[sizeOf(offense)] - 1) / 2;
+	const places = idsOf(defense).map((id) => {
+		const man = defense.players[id];
+		const under = manUnder(man, offense);
+		if (!under) return { x: man.align[0], y: man.align[1], over: null };
+		const x = standing(under.id);
+		return {
+			x: clamp(x + (man.ox ?? 0), -max, max),
+			y: man.align[1],
+			over: id === dragged || man.over === 'ball' ? null : { nth: under.nth, x }
+		};
+	});
+	return keepSides(places).map((x, i) => ({ at: [x, places[i].y], over: places[i].over }));
 }
 
 /** Everybody is counted from the nearer sideline, so with 9 men there are 1 to 5 from the left and 1 to 4 from the right. */

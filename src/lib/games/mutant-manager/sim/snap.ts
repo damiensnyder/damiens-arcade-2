@@ -11,7 +11,7 @@ import { PlayError, centerOf, type Play } from './play.js';
 import type { SnapResult } from './result.js';
 import { Rng } from './rng.js';
 import { turnOver } from './returns.js';
-import { DEEPEST, spaceOut } from './spots.js';
+import { DEEPEST, keepSides, spaceOut } from './spots.js';
 import { Player, Snap, type Picture, type Vec } from './state.js';
 import { hasBallWorkLeft } from './steps.js';
 import { tackle } from './tackling.js';
@@ -43,12 +43,19 @@ function lineUp(s: Snap, { offense, defense, offensePlay, defensePlay }: SnapSet
 		s.byId.set(p.id, p);
 	});
 	s.snapTaker = s.byId.get(offensePlay.ball!)!;
-	s.defense = defensePlay.players.map((p, i) => {
-		const from =
-			p.from === null ? s.ballX : p.from === 'snap' ? s.snapTaker.x : s.offense[p.from - 1].x;
-		const x = clamp(from + p.x, 0.5, s.width - 0.5);
+	// a defender lines up over where his man really stands
+	spaceOut(s.offense, s.width, s.los);
+	const standing = defensePlay.players.map((p, i) => {
+		const man = p.from === 'snap' ? s.snapTaker : p.from === null ? null : s.offense[p.from - 1];
+		const x = clamp((man?.x ?? s.ballX) + p.x, 0.5, s.width - 0.5);
 		const y = Math.min(s.los + Math.max(p.y, C.DEFENSE_MIN_Y), DEEPEST);
-		const d = new Player(s.size + i, 'D', p.id, defense[i], x, y);
+		const over = typeof p.from === 'number' ? { nth: p.from, x: s.offense[p.from - 1].x } : null;
+		return { side: 'D' as const, x, y, over };
+	});
+	keepSides(standing).forEach((x, i) => (standing[i].x = x));
+	spaceOut(standing, s.width, s.los);
+	s.defense = defensePlay.players.map((p, i) => {
+		const d = new Player(s.size + i, 'D', p.id, defense[i], standing[i].x, standing[i].y);
 		d.queue = [...p.steps];
 		return d;
 	});
@@ -69,7 +76,6 @@ function prepare(s: Snap, setup: SnapSetup): void {
 		p.lag = p.lagTicks * C.DT;
 	}
 	s.beat = s.rng.random() * C.PASS_BEAT;
-	spaceOut(s.players, s.width, s.los);
 	s.offenseStart = s.offense.map((p): Vec => [p.x, p.y]);
 	s.defenseStart = s.defense.map((p): Vec => [p.x, p.y]);
 	s.center = s.byId.get(center.id)!;

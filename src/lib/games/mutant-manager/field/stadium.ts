@@ -1,9 +1,9 @@
 // The scene that games, replays and practice share. They say who lines up where and which snap to show, and it does the rest.
 
 import type { TeamSize } from '../parts.js';
-import { idsOf, spotOf, type PlayModel } from '../plays/model.js';
+import { idsOf, placesOf, spotOf, type PlayModel, type Side } from '../plays/model.js';
 import type { SnapResult } from '../sim/result.js';
-import { DEEPEST, spaceOut } from '../sim/spots.js';
+import { DEEPEST, spaceOut, type Over } from '../sim/spots.js';
 import type { Pen } from './ink.js';
 import { Playback } from './playback.js';
 import {
@@ -90,10 +90,13 @@ export class Stadium implements Scene {
 			m.toX = Math.cos(angle) * 3.3;
 			m.toY = this.huddleY + Math.sin(angle) * 2.7;
 		});
+		const held = this.held ? defenders.indexOf(this.held) : -1;
+		const dragged = held < 0 ? null : ids[held];
+		const places = offense && defense && placesOf(defense, offense, dragged);
 		const front = Math.ceil(size / 2);
 		defenders.forEach((m, i) => {
-			if (offense && defense) {
-				const [x, y] = spotOf(defense.players[ids[i]], offense);
+			if (places) {
+				const [x, y] = places[i].at;
 				m.toX = x;
 				m.toY = Math.min(line + y, DEEPEST);
 				return;
@@ -108,20 +111,25 @@ export class Stadium implements Scene {
 		if (this.quick && !defenders.some((m) => m.toY === DEEPEST)) return;
 		// men who are too close stand apart, as the snap will have them
 		const half = halfWidth(size);
-		const spots = [
-			...[...attackers].sort((a, b) => a.toX - b.toX || a.toY - b.toY),
-			...defenders
-		].map((m, i) => ({
-			m,
-			side: i < size ? ('O' as const) : ('D' as const),
-			x: m.toX + half,
-			y: m.toY
-		}));
-		spaceOut(spots, 2 * half, line);
-		for (const { m, x, y } of spots) {
-			m.toX = x - half;
-			m.toY = y;
-		}
+		const space = (side: Side, men: FieldMan[], over: (Over | null)[] = []) => {
+			const spots = men.map((m, i) => ({ side, x: m.toX + half, y: m.toY, over: over[i] }));
+			spaceOut(spots, 2 * half, line);
+			spots.forEach(({ x, y }, i) => {
+				men[i].toX = x - half;
+				men[i].toY = y;
+			});
+		};
+		space(
+			'O',
+			[...attackers].sort((a, b) => a.toX - b.toX || a.toY - b.toY)
+		);
+		const moved = placesOf(defense, offense, dragged, (id) => attackers[ids.indexOf(id)].toX);
+		defenders.forEach((m, i) => (m.toX = moved[i].at[0]));
+		space(
+			'D',
+			defenders,
+			moved.map((p) => p.over)
+		);
 	}
 
 	/** Puts everybody where he's going at once. */
