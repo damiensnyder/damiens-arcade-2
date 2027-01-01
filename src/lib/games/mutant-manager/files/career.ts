@@ -59,7 +59,7 @@ function careerSchema(size: TeamSize) {
 	});
 	const box = z.array(z.array(number).length(21)).length(size);
 	const played = z.object({
-		score: pair(whole),
+		score: pair(z.number().int()),
 		box: pair(box),
 		drives: pair(z.array(number).max(200)),
 		tape: z

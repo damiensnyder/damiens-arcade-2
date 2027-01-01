@@ -1,7 +1,7 @@
 // How a game is told.
 
 import type { Drive, LoggedSnap } from '../sim/log.js';
-import { ordinal } from '../ui/text.js';
+import { ordinal, signed } from '../ui/text.js';
 
 export const downText = ({
 	down,
@@ -72,18 +72,22 @@ export function snapText({ outcome, pass, last, returned }: LoggedSnap): string 
 	return `${pass ? 'Pass to' : 'Run by'} #${last + 1}`;
 }
 
+/** Who scored, or was downed for a safety, and what it came to. */
+export const scorerText = (man: number, points: number) => `#${man + 1}, ${signed(points)}`;
+
 export function driveText({ snaps, over }: Drive): string {
 	const end = snaps.at(-1);
 	if (!end) return 'About to start';
 	if (!over) return 'In progress';
-	if (end.points > 0) return `Touchdown, #${end.last! + 1}, +${end.points}`;
 	switch (end.outcome) {
+		case 'td':
+			return `Touchdown, ${scorerText(end.last!, end.points)}`;
 		case 'interception':
 			return 'Intercepted';
 		case 'fumble':
 			return 'Fumble lost';
 		case 'safety':
-			return 'Safety';
+			return `Safety, ${scorerText(end.last!, end.points)}`;
 		default:
 			return 'Stopped on 4th';
 	}

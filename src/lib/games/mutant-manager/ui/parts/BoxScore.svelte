@@ -22,12 +22,15 @@
 		{ team: fixture.home, i: 0 }
 	]);
 	const longest = $derived(Math.max(...played.drives.map((d) => d.length)));
-	/** What a team scored on a drive, or an S for a safety. Whatever came after the ninth goes with it. */
+	/**
+	 * What a team scored on a drive. Whatever came after the ninth goes with it. A safety used to be a point for the other
+	 * team, and an S here.
+	 */
 	function pointsIn(i: number, drive: number): string {
 		const list = played.drives[i].slice(drive, drive < DRIVES - 1 ? drive + 1 : undefined);
 		if (!list.length) return '';
-		const points = list.reduce((sum, p) => sum + Math.max(0, p), 0);
-		return points || !list.includes(-1) ? String(points) : 'S';
+		const points = list.reduce((sum, p) => sum + (p === -1 ? 0 : p), 0);
+		return points || !list.includes(-1) ? number(points) : 'S';
 	}
 
 	const LINES: { by: Stat; text: (v: (stat: Stat) => string) => string }[] = [
@@ -72,7 +75,7 @@
 						{@const points = pointsIn(i, d)}
 						<td class:points={+points > 0}>{points}</td>
 					{/each}
-					<td class="total">{played.score[i]}</td>
+					<td class="total">{number(played.score[i])}</td>
 				</tr>
 			{/each}
 		</tbody>

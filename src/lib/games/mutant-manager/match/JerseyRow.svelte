@@ -4,10 +4,12 @@
 	import type { Kit } from '../ui/colors.js';
 	import Ball from '../ui/parts/Ball.svelte';
 	import WhoCard from '../ui/parts/WhoCard.svelte';
+	import { number } from '../ui/text.js';
 
 	interface Props {
 		mutants: readonly Mutant[];
 		kit: Kit;
+		/** Less their safeties, so it may be below zero. */
 		touchdowns?: readonly number[];
 		/** Who has just scored. */
 		scorer?: number | null;
@@ -57,14 +59,15 @@
 					class="man"
 					class:scorer={scorer === i}
 					role="img"
-					aria-label="#{i + 1}, {mutant.name}, {scored} {scored === 1
-						? 'touchdown'
-						: 'touchdowns'}"
+					aria-label="#{i + 1}, {mutant.name}, {number(scored)} {Math.abs(scored) === 1
+						? 'football'
+						: 'footballs'}"
 				>
 					{@render jersey(i)}
 					<div class="balls">
+						{#if scored < 0}−{/if}
 						{#if scored > 3}<Ball />×{scored}{:else}
-							{#each { length: scored } as _, n (n)}<Ball />{/each}
+							{#each { length: Math.abs(scored) } as _, n (n)}<Ball hollow={scored < 0} />{/each}
 						{/if}
 					</div>
 				</div>

@@ -11,7 +11,7 @@ import { HOME, newGame, other, recordSnap, type Pair, type TapedSnap } from '../
 import { isTaped, logSnap, type Drive } from '../sim/log.js';
 import type { SnapResult } from '../sim/result.js';
 import { ask } from '../worker/client.svelte.js';
-import { downText, resultText } from './words.js';
+import { downText, resultText, scorerText } from './words.js';
 
 /** Seconds between two snaps. */
 const PAUSE = 1.1;
@@ -173,7 +173,7 @@ export class Replay {
 	}
 	get scorer(): string {
 		const end = this.logged.at(-1);
-		if (!this.over || !end || end.points <= 0) return '';
-		return `#${end.last! + 1}, +${end.points}`;
+		if (!this.over || !end || !end.points) return '';
+		return scorerText(end.last!, end.points);
 	}
 }

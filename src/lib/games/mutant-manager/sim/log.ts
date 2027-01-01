@@ -11,7 +11,7 @@ export interface LoggedSnap {
 	pass: boolean;
 	last: number | null;
 	yards: number;
-	/** For the offense. -1 is a safety. */
+	/** For the offense. Below zero it was a safety. */
 	points: number;
 	/** What the player's own play was called. */
 	name?: string;
@@ -54,15 +54,12 @@ export function logSnap(
 ): Drive[] {
 	const { offense, down, yardsToGo } = before;
 	const { outcome } = result;
-	const yards = points > 0 ? yardsToGo : outcome === 'interception' ? 0 : gainOf(result);
+	const yards = outcome === 'td' ? yardsToGo : outcome === 'interception' ? 0 : gainOf(result);
 	const snap: LoggedSnap = { down, yardsToGo, outcome, pass, last, yards, points, name };
 	// the last of these to happen has the score as it is now
 	const at = (s: SnapSummary | undefined, team: Team): Pair<number> => {
 		const pair: Pair<number> = [...score];
-		for (; s; s = s.then, team = other(team)) {
-			if (s.points > 0) pair[team] -= s.points;
-			else if (s.points < 0) pair[other(team)]--;
-		}
+		for (; s; s = s.then, team = other(team)) pair[team] -= s.points;
 		return pair;
 	};
 	let team = other(offense);
