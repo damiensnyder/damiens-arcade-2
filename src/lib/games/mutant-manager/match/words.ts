@@ -55,7 +55,7 @@ export function resultText(
 /** What a snap was, in the summary. */
 export function snapText({ outcome, pass, last, returned }: LoggedSnap): string {
 	if (returned && last !== null && outcome !== 'fumble' && outcome !== 'safety')
-		return outcome === 'touchback' ? 'Touchback' : `No. ${last + 1}`;
+		return outcome === 'touchback' ? 'Touchback' : `#${last + 1}`;
 	switch (outcome) {
 		case 'sack':
 			return 'Sacked';
@@ -69,14 +69,14 @@ export function snapText({ outcome, pass, last, returned }: LoggedSnap): string 
 			return 'Safety';
 	}
 	if (last === null) return pass ? 'Pass' : 'Run';
-	return `${pass ? 'Pass to' : 'Run by'} No. ${last + 1}`;
+	return `${pass ? 'Pass to' : 'Run by'} #${last + 1}`;
 }
 
 export function driveText({ snaps, over }: Drive): string {
 	const end = snaps.at(-1);
 	if (!end) return 'About to start';
 	if (!over) return 'In progress';
-	if (end.points > 0) return `Touchdown, No. ${end.last! + 1}, +${end.points}`;
+	if (end.points > 0) return `Touchdown, #${end.last! + 1}, +${end.points}`;
 	switch (end.outcome) {
 		case 'interception':
 			return 'Intercepted';

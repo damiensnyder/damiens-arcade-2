@@ -33,7 +33,6 @@ export function turnOver(
 	s.offenseStart = spots(s.offense);
 	s.defenseStart = spots(s.defense);
 	s.order = s.offense.map((p) => p.index).sort((a, b) => s.offense[a].x - s.offense[b].x || a - b);
-	s.counted = s.offense.map(() => true);
 
 	// from here on he is like anybody who has just caught a pass
 	const p = s.byId.get(before.taker!.id)!;

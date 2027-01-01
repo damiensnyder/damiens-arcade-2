@@ -6,8 +6,6 @@ import { END_ZONE, clamp, halfWidth, lerp, type BallOnField, type FieldMan } fro
 /** The simulator keeps a frame every tenth of a second. Every other one is enough for a smooth curve. */
 const FRAME = 0.1;
 const KNOT = 2;
-/** Everybody slides from where he was to where the play has him for this long. */
-const BLEND = 0.5;
 /** How long he lies there before the other team's return is shown, and how long that waits for the camera. */
 const TURN_AFTER = 0.7;
 const TURN_TAKES = 1.3;
@@ -28,7 +26,6 @@ export class Playback {
 
 	/** The men in the order the simulator has them. */
 	private men: FieldMan[];
-	private from: [number, number][];
 	private half: number;
 	/** Seconds until it starts. */
 	private wait: number;
@@ -38,7 +35,6 @@ export class Playback {
 		all: readonly FieldMan[],
 		offense: 0 | 1,
 		private line: number,
-		cut = false,
 		isReturn = false
 	) {
 		this.wait = isReturn ? TURN_TAKES : 0;
@@ -49,11 +45,7 @@ export class Playback {
 			const team = side === 'O' ? offense : offense ? 0 : 1;
 			return all[team * size + +id.slice(1) - 1];
 		});
-		this.from = this.men.map((m, i) => {
-			const [x, y] = this.placeOf(i, 0);
-			return cut ? [0, 0] : [m.x - x, m.y - y];
-		});
-		if (cut) this.show(0);
+		this.show(0);
 	}
 
 	get over(): boolean {
@@ -110,12 +102,11 @@ export class Playback {
 
 	private show(seconds: number): void {
 		const { result, men, time } = this;
-		const slide = Math.max(0, 1 - time / BLEND);
 		if (!this.over || !this.after)
 			men.forEach((m, i) => {
 				const [x, y] = this.placeOf(i, time);
-				m.x = clamp(x + this.from[i][0] * slide, 0.5 - this.half, this.half - 0.5);
-				m.y = Math.min(y + this.from[i][1] * slide, END_ZONE - 0.4);
+				m.x = clamp(x, 0.5 - this.half, this.half - 0.5);
+				m.y = Math.min(y, END_ZONE - 0.4);
 			});
 
 		for (const m of men) {

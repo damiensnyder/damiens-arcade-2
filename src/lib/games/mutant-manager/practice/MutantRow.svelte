@@ -26,7 +26,7 @@
 				class:picked={picked === i}
 				class:other={picked !== null && picked !== i}
 				aria-pressed={picked === i}
-				aria-label="Number {i + 1}, {mutant.name}"
+				aria-label="#{i + 1}, {mutant.name}"
 				disabled={!canPick(i)}
 				style:background
 				style:color={inkOn(background)}

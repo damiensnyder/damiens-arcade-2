@@ -47,7 +47,7 @@
 						class="name"
 						value={mutant.name}
 						maxlength="22"
-						aria-label="Name of number {man + 1}"
+						aria-label="Name of #{man + 1}"
 						spellcheck="false"
 						autocomplete="off"
 						onchange={(e) => {
@@ -64,7 +64,7 @@
 							min="1"
 							max={MAX_LEVEL}
 							value={mutant[part]}
-							aria-label="Number {man + 1}, {PART_NAMES[part]}"
+							aria-label="#{man + 1}, {PART_NAMES[part]}"
 							onfocus={(e) => e.currentTarget.select()}
 							oninput={(e) => {
 								const { value } = e.currentTarget;

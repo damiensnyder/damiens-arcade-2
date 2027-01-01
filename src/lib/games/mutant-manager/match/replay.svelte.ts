@@ -114,7 +114,7 @@ export class Replay {
 		stadium.line = -snap.yardsToGo;
 		stadium.offense = snap.offense === HOME ? 0 : 1;
 		const result = this.results[at];
-		if (result) stadium.show(result, true);
+		if (result) stadium.show(result);
 	}
 
 	private tick(): number {
@@ -174,6 +174,6 @@ export class Replay {
 	get scorer(): string {
 		const end = this.logged.at(-1);
 		if (!this.over || !end || end.points <= 0) return '';
-		return `No. ${end.last! + 1}, +${end.points}`;
+		return `#${end.last! + 1}, +${end.points}`;
 	}
 }

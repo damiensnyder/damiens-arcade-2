@@ -63,7 +63,7 @@
 			<IconButton icon="back" label="Back" onclick={() => practice.go(UP[view]!)} />
 		{/if}
 		{#if view === 'scripts'}
-			<h2>Reuse No. {numberOf(practice.editor.man ?? 'p1')}’s script from</h2>
+			<h2>Reuse #{numberOf(practice.editor.man ?? 'p1')}’s script from</h2>
 		{:else if view === 'line'}
 			<h2>Pre-snap adjustments</h2>
 		{:else if view === 'test'}

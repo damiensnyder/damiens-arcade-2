@@ -79,10 +79,6 @@ function prepare(s: Snap, setup: SnapSetup): void {
 	s.holder = s.snapTaker;
 	s.heldSince = s.readyAt;
 	s.order = s.offense.map((p) => p.index).sort((a, b) => s.offense[a].x - s.offense[b].x || a - b);
-	s.counted = s.offense.map(
-		(p) =>
-			p !== s.snapTaker && !(Math.abs(p.x - s.ballX) <= C.COUNTED_X && p.y >= s.los - C.COUNTED_Y)
-	);
 }
 
 // --- what everyone sees
@@ -106,7 +102,10 @@ function snapTakerRuns(s: Snap): boolean {
 	);
 }
 
-/** Two receivers trade places in the count as soon as one is past the other. */
+/**
+ * Two men trade places in the count as soon as one is past the other. Everybody is in it, whatever he does, or a defender
+ * could tell who runs a route.
+ */
 function recount(s: Snap): void {
 	const { order, offense } = s;
 	for (let moved = true; moved;) {
@@ -118,10 +117,6 @@ function recount(s: Snap): void {
 			}
 		}
 	}
-	// nobody can tell who will block and who runs a route, only who has come downfield
-	const downfield = (p: Player) => p.y >= s.los + C.COUNTED_DEEP;
-	if (offense.some((p, i) => !s.counted[i] && downfield(p)))
-		s.counted = s.counted.map((counted, i) => counted || downfield(offense[i]));
 }
 
 function takePicture(s: Snap): Picture {
@@ -147,8 +142,7 @@ function takePicture(s: Snap): Picture {
 			arrivesAt: b.arrivesAt,
 			target: b.target.index
 		},
-		order: [...s.order],
-		counted: s.counted
+		order: [...s.order]
 	};
 }
 

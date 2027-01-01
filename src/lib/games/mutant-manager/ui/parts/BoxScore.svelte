@@ -104,6 +104,7 @@
 
 	table {
 		grid-column: 1 / 4;
+		table-layout: fixed;
 		width: 100%;
 		border-spacing: 0;
 		font-size: 21px;
@@ -124,8 +125,16 @@
 		color: var(--muted);
 	}
 
-	th {
+	/* the drives share the rest evenly */
+	thead td:first-child {
 		width: 290px;
+	}
+
+	thead td:last-child {
+		width: 80px;
+	}
+
+	th {
 		text-align: left;
 		font-weight: 800;
 		color: #fff;
@@ -142,7 +151,6 @@
 	}
 
 	td.total {
-		width: 80px;
 		font-size: 28px;
 		font-weight: 900;
 		color: #fff;

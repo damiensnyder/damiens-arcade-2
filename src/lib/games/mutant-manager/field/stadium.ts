@@ -103,8 +103,10 @@ export class Stadium implements Scene {
 			m.toX = ((i % front) - middle) * 3.1;
 			m.toY = Math.min(5.5, line + 4.5 + (behind ? 2.6 : 0));
 		});
-		if (!offense || !defense || !defenders.some((m) => m.toY === DEEPEST)) return;
-		// some may have been moved in from behind the end zone, next to somebody. The snap will have them like this
+		if (!offense || !defense) return;
+		// while a play is drawn everybody stands where he was put, unless he had to be moved in from behind the end zone
+		if (this.quick && !defenders.some((m) => m.toY === DEEPEST)) return;
+		// men who are too close stand apart, as the snap will have them
 		const half = halfWidth(size);
 		const spots = [
 			...[...attackers].sort((a, b) => a.toX - b.toX || a.toY - b.toY),
@@ -134,11 +136,11 @@ export class Stadium implements Scene {
 		return Math.max(-46, this.line - 6.5);
 	}
 
-	/** With `cut` everybody is where the snap starts at once. */
-	show(result: SnapResult, cut = false): Playback {
-		this.playback = new Playback(result, this.men, this.offense, this.line, cut);
+	/** Everybody is where the snap starts at once, even if he was still on his way there. */
+	show(result: SnapResult): Playback {
+		this.playback = new Playback(result, this.men, this.offense, this.line);
 		this.returning = false;
-		if (cut) for (const m of this.men) m.vx = m.vy = m.down = m.grip = 0;
+		for (const m of this.men) m.vx = m.vy = m.down = m.grip = 0;
 		return this.playback;
 	}
 
@@ -165,7 +167,7 @@ export class Stadium implements Scene {
 		this.turnAround();
 		this.line = -FIELD_LENGTH - this.line;
 		// it knows where on the field it is, whatever the line of scrimmage was
-		this.playback = new Playback(then, this.men, this.offense, then.los, true, true);
+		this.playback = new Playback(then, this.men, this.offense, then.los, true);
 		this.returning = true;
 	}
 

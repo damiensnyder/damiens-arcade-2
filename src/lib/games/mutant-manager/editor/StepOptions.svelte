@@ -1,6 +1,6 @@
 <!-- What can be chosen about one step, as a sentence. -->
 <script lang="ts">
-	import { aimAt, aimCounting, counted, half, numberOf, shiftArea, targetOf } from '../plays/edit.js';
+	import { aimAt, half, numberOf, shiftArea, targetOf } from '../plays/edit.js';
 	import type { Path } from '../plays/edit.js';
 	import { fromLeft, idsOf, maxX, round1, type ManStep, type Step, type StepKind } from '../plays/model.js';
 	import type { PlayerId } from '../sim/play.js';
@@ -27,7 +27,7 @@
 	const mates = $derived(
 		idsOf(editor.play)
 			.filter((id) => id !== editor.man)
-			.map((id) => [id, 'No. ' + numberOf(id)] as const)
+			.map((id) => [id, '#' + numberOf(id)] as const)
 	);
 
 	function change<K extends StepKind>(kind: K, how: (s: Extract<Step, { k: K }>) => void) {
@@ -164,20 +164,10 @@
 	const receivers = $derived.by(() => {
 		if (step.k !== 'man') return [];
 		const { offense } = editor;
-		if (step.sw) {
-			const men = counted(offense);
-			return (['L', 'R'] as const).flatMap((side) =>
-				ORDINALS.map((nth, i): [string, string] => {
-					const man = men[side === 'L' ? i : men.length - 1 - i];
-					const who = man ? ` (No. ${numberOf(man[0])})` : '';
-					return [side + (i + 1), `${nth} from ${side === 'L' ? 'left' : 'right'}${who}`];
-				})
-			);
-		}
 		const men = fromLeft(offense);
 		const middle = (men.length + 1) / 2;
 		return [
-			['point', 'nearest to point'] as [string, string],
+			...(step.sw ? [] : [['point', 'nearest to point'] as [string, string]]),
 			...men.map(([id], i): [string, string] => {
 				const n = i + 1;
 				const right = men.length - i;
@@ -187,12 +177,17 @@
 						: n < middle
 							? `${ORDINALS[i]} from left`
 							: `${ORDINALS[right - 1]} from right`;
-				return [n <= middle ? 'L' + n : 'R' + right, `${place} (No. ${numberOf(id)})`];
+				return [n <= middle ? 'L' + n : 'R' + right, `${place} (#${numberOf(id)})`];
 			})
 		];
 	});
-	const covered = (s: ManStep) =>
-		s.by === 'left' ? 'L' + s.n : s.by === 'right' ? 'R' + s.n : (s.by ?? '');
+	/** The same player can be counted from either side. */
+	function covered(s: ManStep): string {
+		if (s.by !== 'left' && s.by !== 'right') return s.by ?? '';
+		const { size } = editor;
+		const i = s.by === 'left' ? s.n : size + 1 - s.n;
+		return i <= (size + 1) / 2 ? 'L' + i : 'R' + (size + 1 - i);
+	}
 
 	function cover(value: string) {
 		change('man', (s) => {
@@ -207,17 +202,7 @@
 		});
 	}
 
-	function passOff(on: boolean) {
-		change('man', (s) => {
-			const id = targetOf(s, editor.offense);
-			s.sw = on;
-			if (id && id !== editor.offense.ball)
-				Object.assign(
-					s,
-					on ? aimCounting(id, editor.offense, true) : aimAt(id, editor.offense)
-				);
-		});
-	}
+	const passOff = (on: boolean) => change('man', (s) => void (s.sw = on));
 </script>
 
 {#snippet area(read: number | null)}

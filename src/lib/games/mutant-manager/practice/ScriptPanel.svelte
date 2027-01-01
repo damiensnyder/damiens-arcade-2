@@ -31,7 +31,7 @@
 						: i === middle
 							? 'middle player'
 							: NTH[men.length - 1 - i] + ' from right';
-				return [`O${i + 1}`, `${place} (No. ${numberOf(id)})`] as const;
+				return [`O${i + 1}`, `${place} (#${numberOf(id)})`] as const;
 			})
 		];
 	});
