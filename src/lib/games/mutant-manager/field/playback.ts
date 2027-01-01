@@ -122,6 +122,11 @@ export class Playback {
 					hold(men[e.blocker], men[e.defender]);
 					hold(men[e.defender], men[e.blocker]);
 					break;
+				case 'chip':
+					if (time > e.t + 0.25) break;
+					hold(men[e.blocker], men[e.defender]);
+					if (!men[e.defender].engaged) hold(men[e.defender], men[e.blocker]);
+					break;
 				case 'fight':
 					for (const by of e.by) hold(men[by], men[e.carrier]);
 					break;

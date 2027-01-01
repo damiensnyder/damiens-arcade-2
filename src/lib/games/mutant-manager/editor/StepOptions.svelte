@@ -304,27 +304,12 @@
 			value={step.mode}
 			options={[
 				['push', 'push'],
-				['guard', 'guard']
+				['guard', 'guard'],
+				['chip', 'chip']
 			]}
 			{disabled}
 			onpick={(mode) => change('block', (s) => void (s.mode = mode))}
 		/>
-		<label>
-			release after
-			<input
-				type="text"
-				inputmode="decimal"
-				value={step.release || ''}
-				{disabled}
-				onchange={(e) => {
-					const v = parseFloat(e.currentTarget.value);
-					const release = v > 0 && isFinite(v) ? round1(v) : 0;
-					e.currentTarget.value = release ? String(release) : '';
-					change('block', (s) => void (s.release = release));
-				}}
-			/>
-			s
-		</label>
 	{/if}
 {/if}
 

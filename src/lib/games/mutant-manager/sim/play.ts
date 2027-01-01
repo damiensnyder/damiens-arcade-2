@@ -7,7 +7,7 @@
 //   offense   to X Y [stop] | go DIR | sit | open | take [here] | handoff ID | pitch ID | fake ID | scramble | wait T
 //             pass READ READ ... [any]      READ is ID (if he's open), ID? (if he's open and the passer is under pressure),
 //                                       ID@BOX (if nobody is in the box) or ID! (no matter what)
-//             block DIR|L1..L5|R1..R5|C|near:X:Y push|guard [T] | block lead [ID]
+//             block DIR|L1..L5|R1..R5|C|near:X:Y push|guard|chip | block lead [ID]
 //   defense   to X Y | rush [left|right] | tackle | spy [WHO] [run] | wait T
 //             man WHO [switch] [inside|outside] [press|under|off] [run]
 //             zone BOX follow|hold [inside|outside] [press|under|off] [run]
@@ -51,8 +51,8 @@ export type Condition =
 export type BlockStep = {
 	op: 'block';
 	dir: number;
-	mode: 'push' | 'guard';
-	release: number | null;
+	/** A chip stops a man for a moment, and then the blocker goes on to his next step. */
+	mode: 'push' | 'guard' | 'chip';
 	/** The nth defender left or right of the center, or the one over him. */
 	count?: { side: 'L' | 'R' | 'C'; n: number };
 	near?: readonly [x: number, y: number];
@@ -250,13 +250,11 @@ function parseStep(raw: RawStep, side: 'O' | 'D', size: TeamSize, depth: number)
 				if (args[0] === 'lead' && args.length <= 2)
 					return { op: 'lead', to: args.length === 2 ? player(args[1]) : null };
 				const mode = args[1];
-				if (args.length < 2 || args.length > 3 || (mode !== 'push' && mode !== 'guard')) break;
-				const step: BlockStep = {
-					op,
-					dir: 0,
-					mode,
-					release: args.length === 3 ? number(args[2], 'a time') : null
-				};
+				if (args.length < 2 || args.length > 3) break;
+				if (mode !== 'push' && mode !== 'guard' && mode !== 'chip') break;
+				// a push or guard block could have a time to let go, before there were chip blocks
+				const timed = args.length === 3 && number(args[2], 'a time') > 0;
+				const step: BlockStep = { op, dir: 0, mode: timed ? 'chip' : mode };
 				const near = args[0].split(':');
 				if (args[0] === 'C') step.count = { side: 'C', n: 0 };
 				else if (/^[LR][1-5]$/.test(args[0]))

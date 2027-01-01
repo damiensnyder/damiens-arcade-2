@@ -60,7 +60,7 @@ export type SnapEvent = { t: number } & (
 			own?: true;
 			why?: string;
 	  } & At)
-	| { type: 'engage' | 'climb'; blocker: number; defender: number }
+	| { type: 'engage' | 'climb' | 'chip'; blocker: number; defender: number }
 	| { type: 'shed' | 'slip'; defender: number; blockers: number[] }
 	| { type: 'broken_tackle' | 'fight'; carrier: number; by: number[] }
 	| ({ type: 'tackle' | 'sack'; carrier: number; by: number[] } & At)

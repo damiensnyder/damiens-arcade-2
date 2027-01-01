@@ -19,6 +19,7 @@ export interface StepMemory {
 	retargetAt?: number;
 	assigned?: Player | null;
 	home?: Vec;
+	chipped?: boolean;
 	/** Passer: where he started looking, which read he is on and since when, and who has been open since when. */
 	dropY?: number;
 	read?: number;
@@ -89,6 +90,8 @@ export class Player {
 	runSeenAt: number | null = null;
 	/** On the ground until then. */
 	downUntil = -1;
+	/** Stopped by a chip block until then. */
+	stunnedUntil = -1;
 
 	constructor(
 		readonly index: number,
@@ -165,6 +168,8 @@ export interface Engagement {
 	shedAt: number;
 	/** Luck in how long this one lasts. */
 	spread: number;
+	/** How much longer it lasts because somebody else chipped him. */
+	helped: number;
 	/** How much the gap in Abs counts here. */
 	weight: number;
 	/** How fast he came in. */

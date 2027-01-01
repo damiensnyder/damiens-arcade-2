@@ -65,8 +65,9 @@ const offense = [
 		pt: spot.nullable(),
 		at: z.string().regex(/^([LR][1-5]|C)$/),
 		to: z.union([z.literal(''), playerId]).default(''),
-		mode: z.enum(['push', 'guard']),
-		release: z.number().min(0).max(20)
+		mode: z.enum(['push', 'guard', 'chip']),
+		// from before there were chip blocks
+		release: z.number().min(0).max(20).optional()
 	}),
 	z.object({
 		k: z.literal('pass'),
@@ -128,6 +129,12 @@ function stepsSchema(side: Side, depth = 0): z.ZodType<Step[], z.ZodTypeDef, unk
 		.max(40)
 		.transform((steps) =>
 			steps.map((s, i): Step => {
+				if (s.k === 'block') {
+					const { release, ...block } = s;
+					if (!release || s.how === 'lead') return block;
+					// a man who was to get the ball next only waits for it
+					return steps[i + 1]?.k === 'take' ? { k: 'wait', t: release } : { ...block, mode: 'chip' };
+				}
 				if (s.k !== 'route') return s as Step;
 				const end = s.end !== 'stop' ? s.end : i < steps.length - 1 ? 'next' : 'sit';
 				return { ...s, end } as RouteStep;

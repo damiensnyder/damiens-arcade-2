@@ -239,6 +239,7 @@ function move(s: Snap): void {
 		return tooDeep && v[1] < 0 ? [v[0], 0] : v;
 	});
 	s.defense.forEach((d, i) => wanted.push(defenseMove(s, d, seen[i])));
+	for (const d of s.defense) if (d.stunnedUntil > s.t) wanted[d.index] = [0, 0];
 	for (const p of s.players) if (p.downUntil > s.t) [p.vx, p.vy, wanted[p.index]] = [0, 0, [0, 0]];
 	for (const p of s.players)
 		if (!p.engaged && !s.engagements.has(p.index)) accelerate(s, p, wanted[p.index]);

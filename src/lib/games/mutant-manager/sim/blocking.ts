@@ -74,6 +74,11 @@ function driveInto(p: Player, d: Player, ux: number, uy: number): Vec {
 
 function goAt(s: Snap, p: Player, d: Player, step: BlockStep): Vec {
 	if (step.mode === 'guard') return getInFront(s, p, d);
+	if (step.mode === 'chip') {
+		// where he will be by then
+		const t = distance(p, d) / (2 * p.top);
+		return chase(p, d.x + d.vx * t, d.y + d.vy * t);
+	}
 	const [ux, uy] = unit(d.x - p.x, d.y - p.y);
 	return driveInto(p, d, ux, uy);
 }
@@ -170,7 +175,45 @@ export function block(s: Snap, p: Player, step: BlockStep): Vec {
 		m.home ??= [p.x + 1.5 * ux, p.y + 1.5 * uy];
 		return settle(s, p, m.home[0], m.home[1]);
 	}
-	return step.mode === 'push' ? driveInto(p, d, ux, uy) : getInFront(s, p, d);
+	return step.mode === 'push' ? driveInto(p, d, ux, uy) : goAt(s, p, d, step);
+}
+
+/** Goes to knock a man off his stride. Null once he has, or when he can't get to him. */
+export function chip(s: Snap, p: Player, step: BlockStep): Vec | null {
+	if (!p.memory.chipped && s.t - p.startedAt < C.CHIP_LIMIT) {
+		const v = block(s, p, step);
+		const d = p.target;
+		if (d && canHold(frontness(s, p, d))) {
+			const [ux, uy, gap] = unit(d.x - p.x, d.y - p.y);
+			const closing = p.top - d.vx * ux - d.vy * uy;
+			if (gap - C.CONTACT <= closing * C.CHIP_WITHIN) return v;
+		}
+	}
+	p.blocking = false;
+	return null;
+}
+
+/** He hits him and is free to go on. A man somebody else has hold of is held that much longer. */
+function hit(s: Snap, p: Player, d: Player): void {
+	const [ux, uy] = unit(d.x - p.x, d.y - p.y);
+	const into = Math.max(0, p.vx * ux + p.vy * uy);
+	p.vx -= into * ux;
+	p.vy -= into * uy;
+	const time = clamp(C.CHIP + C.CHIP_PER_ABS * (p.abs - d.abs), C.CHIP_MIN, C.CHIP_MAX);
+	d.stunnedUntil = Math.max(d.stunnedUntil, s.t + time);
+	const e = s.engagements.get(d.index);
+	if (e) {
+		e.vx = e.vy = 0;
+		e.helped += time;
+		e.shedAt += time;
+	} else {
+		d.vx = ux * C.CHIP_SHOVE;
+		d.vy = uy * C.CHIP_SHOVE;
+	}
+	s.keepApart(d, p);
+	p.memory.chipped = true;
+	p.blocking = false;
+	s.log({ type: 'chip', blocker: p.index, defender: d.index });
 }
 
 /** Gets in front of the runner and takes the first free man who threatens him. */
@@ -304,6 +347,7 @@ function holdTime(s: Snap, e: Engagement, d: Player): number {
 			: (push ? C.PUSH_HOLD : guard) * (e.weight === 1 ? C.RUN_HOLD : 1);
 	const gap = e.weight * (combinedAbs(e.blockers) - d.abs);
 	return (
+		e.helped +
 		e.spread *
 		kind *
 		clamp(C.SHED + C.SHED_PER_ABS * gap - C.SHED_PER_HIPS * (d.hips - 3), C.SHED_MIN, C.SHED_MAX)
@@ -326,6 +370,7 @@ function engage(s: Snap, p: Player, d: Player): void {
 			shedAt: 0,
 			spread: 1 + C.SHED_SPREAD * (2 * s.rng.random() - 1),
 			weight: nearBall ? 1 : C.OPEN_FIELD_ABS,
+			helped: 0,
 			vx: d.vx,
 			vy: d.vy,
 			workSide: null
@@ -360,12 +405,12 @@ export function lockUp(s: Snap): void {
 			const score = gap - (d === p.target ? 0.5 : 0);
 			if (score < bestGap) [best, bestGap] = [d, score];
 		}
-		if (best) engage(s, p, best);
+		if (best) (p.block?.mode === 'chip' ? hit : engage)(s, p, best);
 	}
 }
 
 /** A blocker lets go. */
-export function release(s: Snap, p: Player): void {
+function release(s: Snap, p: Player): void {
 	const d = p.engaged;
 	if (!d) return;
 	const e = s.engagements.get(d.index);
@@ -419,6 +464,8 @@ export function moveBlocks(s: Snap): void {
 	for (const [index, e] of s.engagements) {
 		const d = s.players[index];
 		const { blockers } = e;
+		const stunned = d.stunnedUntil > s.t;
+		const abs = d.abs - (stunned ? C.SECOND_BLOCKER : 0);
 		const pushers = blockers.filter((b) => b.block?.mode === 'push');
 		if (pushers.length) {
 			const facing = pushers.map((b) => heading(b.block!.dir));
@@ -428,7 +475,7 @@ export function moveBlocks(s: Snap): void {
 				const front = pushers.includes(b) ? ax * ux + ay * uy : Math.max(0, frontness(s, b, d));
 				return b.abs * clamp((front + 0.3) / 0.8, 0, 1);
 			});
-			const drive = e.weight * (combined(strengths) - d.abs) + C.PUSH;
+			const drive = e.weight * (combined(strengths) - abs) + C.PUSH;
 			if (drive > 0) {
 				const speed =
 					Math.min(C.PUSH_MAX, drive * C.RUN_PUSH_PER_ABS) *
@@ -439,7 +486,7 @@ export function moveBlocks(s: Snap): void {
 				continue;
 			}
 		}
-		const gap = e.weight * (combinedAbs(blockers) - d.abs);
+		const gap = e.weight * (combinedAbs(blockers) - abs);
 		const [gx, gy] = goalOf(s, d);
 		let v: [number, number];
 		let mirror: { blocker: Player; x: number; y: number } | null = null;
@@ -466,7 +513,7 @@ export function moveBlocks(s: Snap): void {
 				(b, i) =>
 					b.abs * clamp((fronts[i] + C.FRONT_OFFSET) / (C.FRONT_FULL + C.FRONT_OFFSET), 0, 1)
 			);
-			const edge = e.weight * (combined(held) - d.abs);
+			const edge = e.weight * (combined(held) - abs);
 			const loose = 1 - clamp(front / C.FRONT_FULL, 0, 1);
 			const protecting = passing && !run;
 			let speed = run
@@ -476,7 +523,7 @@ export function moveBlocks(s: Snap): void {
 						protecting ? C.RUSH_PUSH_MIN : 0,
 						C.RUSH_PUSH_MAX
 					);
-			speed += C.SIDE_LEAK * d.top * loose;
+			speed = stunned ? 0 : speed + C.SIDE_LEAK * d.top * loose;
 			v = [ux * speed, uy * speed];
 			blockers.forEach((b, i) => {
 				if (fronts[i] <= C.FRONT_NONE) return;

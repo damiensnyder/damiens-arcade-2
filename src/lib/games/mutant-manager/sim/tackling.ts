@@ -50,7 +50,7 @@ function withinReach(s: Snap, h: Player): Player[] {
 	const armTackles = !(h.passer && !s.thrown) && !(isSnapTaker && behindLine);
 	return s.defense.filter((d) => {
 		if (d.downUntil > s.t) return false;
-		const blocked = s.engagements.has(d.index);
+		const blocked = s.engagements.has(d.index) || d.stunnedUntil > s.t;
 		if (blocked && !armTackles) return false;
 		let reach = blocked ? Math.min(d.reach, C.ENGAGED_TACKLE_REACH) : d.reach;
 		if (isSnapTaker && behindLine && !s.handedOff) reach = Math.min(reach, C.BACKFIELD_REACH);

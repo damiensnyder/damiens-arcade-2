@@ -90,6 +90,15 @@ export const PUSH_HOLD_PASSER = 0.65;
 export const PUSH_DRIVE_PASSER = 0.4;
 export const PUSH_SWIM = 0.7;
 export const PUSH_AROUND = 3;
+/** A chip block: how long it stops a man, for two equally strong ones, and how hard it knocks him back. */
+export const CHIP = 0.3;
+export const CHIP_PER_ABS = 0.06;
+export const CHIP_MIN = 0.15;
+export const CHIP_MAX = 0.45;
+export const CHIP_SHOVE = 1.5;
+/** He leaves it once he can't get to his man within this long, or has been after him for so long. */
+export const CHIP_WITHIN = 1.2;
+export const CHIP_LIMIT = 1.5;
 export const RUN_HOLD = 2.2;
 export const RETARGET = 0.25;
 export const CLAIMED_PENALTY = 2.5;

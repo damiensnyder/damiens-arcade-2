@@ -2,7 +2,7 @@
 
 import * as C from './constants.js';
 import { clearOut, followPath, runFree } from './carrier.js';
-import { block, climb, leadBlock, release, setUpToLead } from './blocking.js';
+import { block, chip, climb, leadBlock, setUpToLead } from './blocking.js';
 import { clamp, hypot, round } from './math.js';
 import { STILL, seek, settle, unit } from './movement.js';
 import {
@@ -155,9 +155,8 @@ function act(s: Snap, p: Player, step: Step): Vec | null {
 		case 'open':
 			return mine ? null : findOpen(s, p);
 		case 'block':
-			return mine || (step.release !== null && s.t - p.startedAt >= step.release - 1e-9)
-				? null
-				: block(s, p, step);
+			if (mine) return null;
+			return step.mode === 'chip' ? chip(s, p, step) : block(s, p, step);
 		case 'lead': {
 			if (mine) return null;
 			if (!h) return s.ball?.inAir ? leadBlock(s, p, s.ball.target) : STILL;
@@ -275,13 +274,8 @@ export function offenseMove(s: Snap, p: Player): Vec {
 		return runSteps(s, p, doStep, () => trail(s, p, h));
 	}
 	if (p.engaged) {
-		const until = p.block?.release ?? null;
-		if (until === null || s.t - p.startedAt < until - 1e-9) {
-			p.blocking = true;
-			return STILL;
-		}
-		release(s, p);
-		p.current = null;
+		p.blocking = true;
+		return STILL;
 	}
 	if (s.ball?.inAir && s.ball.target === p) {
 		if (s.ball.afterCut && !goesForBall(s, p, s.ball)) return runSteps(s, p, doStep, () => STILL);

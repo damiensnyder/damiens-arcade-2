@@ -37,8 +37,7 @@ export type BlockStep = {
 	pt: Spot | null;
 	at: string;
 	to: PlayerId | '';
-	mode: 'push' | 'guard';
-	release: number;
+	mode: 'push' | 'guard' | 'chip';
 };
 export type Read = {
 	to: PlayerId;
@@ -157,7 +156,7 @@ export function makeStep(k: StepKind): Step {
 		case 'move':
 			return { k, pts: [] };
 		case 'block':
-			return { k, how: 'way', dir: 90, pt: null, at: 'L1', to: '', mode: 'push', release: 0 };
+			return { k, how: 'way', dir: 90, pt: null, at: 'L1', to: '', mode: 'push' };
 		case 'pass':
 			return { k, reads: [], any: true };
 		case 'handoff':
@@ -422,7 +421,7 @@ export function stepsToRaw(
 						: s.how === 'count'
 							? s.at
 							: text(clockwise(s.dir));
-				raw.push(`block ${where} ${s.mode}${s.release > 0 ? ' ' + text(s.release) : ''}`);
+				raw.push(`block ${where} ${s.mode}`);
 				break;
 			}
 			case 'pass': {
@@ -524,6 +523,16 @@ function readCoverage(s: ManStep | ZoneStep, words: string[]): void {
 	}
 }
 
+/**
+ * A push or guard block could have a time to let go, before there were chip blocks. Now it is one, or only a wait for a
+ * man who was to get the ball next.
+ */
+function sinceChips(line: string, next: RawStep | undefined): string {
+	const [, whom, time] = /^block (\S+) (?:push|guard) ([\d.]+)$/.exec(line.trim()) ?? [];
+	if (!(+time > 0)) return line;
+	return typeof next === 'string' && /^take\b/.test(next) ? `wait ${+time}` : `block ${whom} chip`;
+}
+
 function readStep(line: string, size: TeamSize): Step | null {
 	const [op, ...t] = line.trim().split(/\s+/);
 	const id = (s: string | undefined) => s as PlayerId;
@@ -544,7 +553,6 @@ function readStep(line: string, size: TeamSize): Step | null {
 				s.pt = t[0].split(':').slice(1).map(Number) as Spot;
 			} else s.dir = 90 - (COMPASS[t[0]] ?? +t[0]);
 			s.mode = t[1] as BlockStep['mode'];
-			s.release = t[2] ? +t[2] : 0;
 			return s;
 		}
 		case 'pass': {
@@ -617,7 +625,8 @@ function readSteps(side: Side, raw: readonly RawStep[], size: TeamSize): Step[] 
 	const steps: Step[] = [];
 	// the route or run that points still belong to
 	let path: RouteStep | MoveStep | null = null;
-	for (const line of raw) {
+	for (const [i, now] of raw.entries()) {
+		const line = typeof now === 'string' ? sinceChips(now, raw[i + 1]) : now;
 		if (typeof line === 'object') {
 			path = null;
 			const branches = {
