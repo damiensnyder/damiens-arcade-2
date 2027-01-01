@@ -68,7 +68,7 @@
 			has: (of) => of('runs'),
 			columns: [
 				GAMES,
-				plain('Rushes', 'runs'),
+				plain('Carries', 'runs'),
 				plain('Yards', 'runYards'),
 				ratio('Yards / carry', 'runYards', 'runs'),
 				plain('TDs', 'runTouchdowns'),
@@ -96,7 +96,7 @@
 				GAMES,
 				plain('Tackles', 'tackles'),
 				plain('Tackles for loss', 'tacklesForLoss'),
-				plain('Breakups', 'breakups'),
+				plain('Pass breakups', 'breakups'),
 				plain('Interceptions', 'interceptions'),
 				plain('Forced fumbles', 'forced')
 			]
@@ -111,7 +111,7 @@
 				total('TDs', 'catchTouchdowns', 'runTouchdowns'),
 				plain('Points', 'points'),
 				total('Turnovers', 'intercepted', 'lost'),
-				plain('Turnovers forced', 'takeaways')
+				plain('Takeaways', 'takeaways')
 			]
 		}
 	];

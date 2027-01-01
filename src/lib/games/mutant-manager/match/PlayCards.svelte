@@ -48,7 +48,7 @@
 		</div>
 	{:else if phase === 'theirs'}
 		<span>
-			{match.teams[match.theirs].name} is picking {side === 'O' ? 'a defense' : 'a play'}
+			{match.teams[match.theirs].name} is calling {side === 'O' ? 'a defense' : 'a play'}
 		</span>
 	{/if}
 </header>

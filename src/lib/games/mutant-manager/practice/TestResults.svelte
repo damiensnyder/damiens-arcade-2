@@ -45,7 +45,7 @@
 </script>
 
 <p class="average">
-	<b>{average > 0 ? '+' : ''}{number(average, 1)}</b> yards a play
+	<b>{average > 0 ? '+' : ''}{number(average, 1)}</b> yards per play
 </p>
 <div class="bars">
 	{#each bars as { from, count } (from)}

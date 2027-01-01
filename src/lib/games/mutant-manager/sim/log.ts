@@ -15,8 +15,8 @@ export interface LoggedSnap {
 	points: number;
 	/** What the player's own play was called. */
 	name?: string;
-	/** Not a snap of its own: what he did with a ball his team took. */
-	returned?: true;
+	/** Not a snap of its own: what he did with a ball his team took, by an interception or a fumble. */
+	returned?: Outcome;
 }
 export interface Drive {
 	offense: Team;
@@ -65,7 +65,8 @@ export function logSnap(
 	let team = other(offense);
 	let all = add(log, offense, snap, driveOver, at(then, team));
 	let back = result.then;
-	for (let s = then; s && back; s = s.then, back = back.then, team = other(team))
+	let taken = outcome;
+	for (let s = then; s && back; s = s.then, back = back.then, team = other(team)) {
 		all = add(
 			all,
 			team,
@@ -77,10 +78,12 @@ export function logSnap(
 				last: s.last,
 				yards: back.outcome === 'touchback' || back.outcome === 'fumble' ? 0 : back.yards,
 				points: s.points,
-				returned: true
+				returned: taken
 			},
 			s.driveOver,
 			at(s.then, other(team))
 		);
+		taken = back.outcome;
+	}
 	return all;
 }

@@ -34,7 +34,11 @@ export function resultText(
 		case 'touchback':
 			return 'Touchback';
 	}
-	if (returned) return gain > 0 ? `Returned ${gain}` : 'No return';
+	if (returned) {
+		if (gain > 0) return `${gain}-yard return`;
+		if (returned === 'interception') return 'Intercepted';
+		return teams ? `Fumble, ${teams.offense} ball` : 'Fumble lost';
+	}
 	const loss = gain < 0;
 	const what =
 		outcome === 'incomplete'
@@ -48,8 +52,7 @@ export function resultText(
 					: loss
 						? `Loss of ${-gain}`
 						: 'No gain';
-	if (down < 4) return what;
-	return what + (outcome === 'incomplete' || gain <= 0 ? ' on 4th' : ', stopped on 4th');
+	return down < 4 ? what : what + ', turnover on downs';
 }
 
 /** What a snap was, in the summary. */
@@ -60,7 +63,7 @@ export function snapText({ outcome, pass, last, returned }: LoggedSnap): string 
 		case 'sack':
 			return 'Sacked';
 		case 'interception':
-			return 'Pass intercepted';
+			return 'Interception';
 		case 'incomplete':
 			return 'Pass incomplete';
 		case 'fumble':
@@ -83,12 +86,12 @@ export function driveText({ snaps, over }: Drive): string {
 		case 'td':
 			return `Touchdown, ${scorerText(end.last!, end.points)}`;
 		case 'interception':
-			return 'Intercepted';
+			return 'Interception';
 		case 'fumble':
 			return 'Fumble lost';
 		case 'safety':
 			return `Safety, ${scorerText(end.last!, end.points)}`;
 		default:
-			return 'Stopped on 4th';
+			return 'Turnover on downs';
 	}
 }
