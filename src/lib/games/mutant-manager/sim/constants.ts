@@ -171,6 +171,13 @@ export const OPEN_MARGIN_MIN = -0.5;
 /** The longer a ball hangs, the more room he wants to see: this much more for each second over that. */
 export const OPEN_MARGIN_DEEP = 0.3;
 export const DEEP_FLIGHT = 0.7;
+/**
+ * A deep ball to a man who is wide open comes down behind him by this share of how far it may drift, all of it once it
+ * hangs this much longer than DEEP_FLIGHT. He isn't wide open if a defender could be there within this long after it.
+ */
+export const UNDERTHROW = 0.6;
+export const UNDERTHROW_RAMP = 0.5;
+export const UNDERTHROW_ROOM = 0.2;
 export const OPEN_CONTEST_RADIUS = 0.8;
 export const PATH_BLOCK_RADIUS = 0.8;
 export const DEFENDER_TURN = 0.5;
