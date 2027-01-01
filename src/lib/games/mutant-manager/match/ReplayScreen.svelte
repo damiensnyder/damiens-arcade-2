@@ -123,7 +123,11 @@
 	}
 
 	.down i {
+		overflow: hidden;
 		margin-left: auto;
+		padding-left: 16px;
+		line-height: 1.3;
+		text-overflow: ellipsis;
 		font-size: 22px;
 		color: var(--yellow);
 	}

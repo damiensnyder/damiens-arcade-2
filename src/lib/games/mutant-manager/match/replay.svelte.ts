@@ -172,8 +172,12 @@ export class Replay {
 		return downText(this.tape[this.at]);
 	}
 	get scorer(): string {
-		const end = this.logged.at(-1);
+		const { logged, teams } = this;
+		const end = logged.at(-1);
 		if (!this.over || !end || !end.points) return '';
-		return scorerText(end.last!, end.points);
+		// every return is by the other team
+		const { offense } = this.tape[this.at];
+		const team = logged.length % 2 ? offense : other(offense);
+		return scorerText(teams[team].mutants[end.last!].name, end.points);
 	}
 }
