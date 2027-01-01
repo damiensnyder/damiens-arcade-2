@@ -4,19 +4,13 @@ import * as C from './constants.js';
 import { clamp, hypot, round } from './math.js';
 import { unit } from './movement.js';
 import { isLooking } from './blocking.js';
+import { knockDown, letGo } from './loose.js';
 import { distance, type Player, type Snap } from './state.js';
 import { hasPassLeft } from './steps.js';
 
 const indexes = (players: Player[]) => players.map((p) => p.index);
 const bestPecs = (players: Player[]) =>
 	players.reduce((a, b) => (b.pecs > a.pecs || (b.pecs === a.pecs && b.index < a.index) ? b : a));
-
-/** Who falls on a loose ball: anyone close, or the nearest man. */
-export function recoverer(s: Snap, x: number, y: number): Player {
-	const near = s.players.filter((q) => hypot(q.x - x, q.y - y) <= C.RECOVER_RADIUS);
-	if (near.length) return near[s.rng.below(near.length)];
-	return s.players.reduce((a, b) => (hypot(b.x - x, b.y - y) < hypot(a.x - x, a.y - y) ? b : a));
-}
 
 /** A hit on a man who has just caught it may jar it out. */
 export function knockLoose(s: Snap, r: Player, tacklers: Player[]): boolean {
@@ -80,7 +74,8 @@ function sideMiss(h: Player, d: Player): number {
 	);
 }
 
-function bringDown(s: Snap, h: Player, by: Player[], fresh: Player[]): true {
+/** He goes down, and the play is over unless that gets the ball out. */
+function bringDown(s: Snap, h: Player, by: Player[], fresh: Player[]): boolean {
 	const sack = (h.passer || (isLooking(s, h) && hasPassLeft(h))) && !s.thrown && h.y < s.los;
 	const at = { x: round(h.x, 1), y: round(h.y, 1) };
 	s.log({ type: sack ? 'sack' : 'tackle', carrier: h.index, by: indexes(by), ...at });
@@ -92,22 +87,9 @@ function bringDown(s: Snap, h: Player, by: Player[], fresh: Player[]): true {
 		C.FUMBLE_GANG * (fresh.length - 1) +
 		(sack ? C.FUMBLE_SACK : 0);
 	if (s.rng.random() >= 1 - clamp(fumble, C.FUMBLE_MIN, C.FUMBLE_MAX)) {
-		const q = recoverer(s, h.x, h.y);
-		const lost = q.side === 'D';
-		s.log({
-			type: 'fumble',
-			carrier: h.index,
-			by: d.index,
-			recovered: q.index,
-			...(!lost && { own: true }),
-			...at
-		});
-		if (lost) {
-			s.taker = q;
-			s.loose = true;
-			s.fallen = new Set([h, ...by]);
-			return s.finish('fumble', null, h.x, h.y);
-		}
+		letGo(s, h, h.x, h.y, d);
+		knockDown(s, [h, ...by], C.GET_UP);
+		return false;
 	}
 	return s.finish(sack ? 'sack' : 'tackle', h);
 }

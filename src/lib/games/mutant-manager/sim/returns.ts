@@ -3,7 +3,7 @@
 import type { Levels } from '../parts.js';
 import { scrambleGain } from './carrier.js';
 import * as C from './constants.js';
-import { clamp, hypot } from './math.js';
+import { clamp, hypot, round } from './math.js';
 import { Player, Snap, type Vec } from './state.js';
 
 /** Nobody here stands behind a line of scrimmage. */
@@ -20,8 +20,7 @@ export function turnOver(
 		const y = clamp(-C.FIELD_LENGTH - q.y, 0.5 - C.FIELD_LENGTH - C.END_ZONE, C.END_ZONE - 0.5);
 		const p = new Player(i, side, q.id, of[+q.id.slice(1) - 1], x, y);
 		[p.vx, p.vy, p.lag, p.lagTicks] = [-q.vx, -q.vy, q.lag, q.lagTicks];
-		if (q === before.taker) p.downUntil = before.loose ? C.SCOOP : -1;
-		else if (before.fallen.has(q)) p.downUntil = C.GET_UP;
+		if (q.downUntil > before.t) p.downUntil = round(q.downUntil - before.t, 2);
 		return p;
 	};
 	s.offense = before.defense.map((q, i) => cross(q, i, 'O', levels.defense));
@@ -45,15 +44,26 @@ export function turnOver(
 	s.caughtAt = 0;
 	p.runningFree = true;
 	const speed = hypot(p.vx, p.vy);
-	const most = before.loose ? 0 : C.CATCH_SPEED * p.top;
+	const most = C.CATCH_SPEED * p.top;
 	if (speed > most) {
 		p.vx *= most / speed;
 		p.vy *= most / speed;
 	}
 	s.takenAt = [p.x, p.y];
-	for (const until of [C.SCOOP, C.GET_UP]) {
-		const who = s.players.filter((q) => q.downUntil === until).map((q) => q.index);
-		if (who.length) s.log({ type: 'down', who, until });
+	for (const q of s.players) {
+		if (q.downUntil <= 0) continue;
+		if (q.side === 'D') s.regripAt.set(q.index, q.downUntil);
+		s.log({ type: 'down', who: [q.index], until: q.downUntil });
+	}
+	if (p.y >= 0) {
+		s.log({ type: 'touchdown', by: p.index });
+		s.finish('td', p);
+		return s;
+	}
+	if (before.takerFell) {
+		s.log({ type: 'down', who: [p.index], until: 9 });
+		s.finish('tackle', p);
+		return s;
 	}
 	// out of his own end zone only if he can get farther than where the ball would be put anyway
 	if (p.y < -C.FIELD_LENGTH && scrambleGain(s, p) + s.los < -C.TOUCHBACK) s.finish('tackle', p);

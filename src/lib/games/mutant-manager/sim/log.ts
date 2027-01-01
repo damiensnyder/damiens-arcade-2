@@ -13,6 +13,8 @@ export interface LoggedSnap {
 	yards: number;
 	/** For the offense. Below zero it was a safety. */
 	points: number;
+	/** The ball was on the ground, and his team kept it. */
+	fumbled?: boolean;
 	/** What the player's own play was called. */
 	name?: string;
 	/** Not a snap of its own: what he did with a ball his team took, by an interception or a fumble. */
@@ -48,14 +50,24 @@ export function logSnap(
 	log: readonly Drive[],
 	before: Pick<GameState, 'offense' | 'down' | 'yardsToGo'>,
 	result: SnapResult,
-	{ last, pass, points, driveOver, then }: SnapSummary,
+	{ last, pass, points, driveOver, fumbled, then }: SnapSummary,
 	score: Pair<number>,
 	name?: string
 ): Drive[] {
 	const { offense, down, yardsToGo } = before;
 	const { outcome } = result;
 	const yards = outcome === 'td' ? yardsToGo : outcome === 'interception' ? 0 : gainOf(result);
-	const snap: LoggedSnap = { down, yardsToGo, outcome, pass, last, yards, points, name };
+	const snap: LoggedSnap = {
+		down,
+		yardsToGo,
+		outcome,
+		pass,
+		last,
+		yards,
+		points,
+		fumbled,
+		name
+	};
 	// the last of these to happen has the score as it is now
 	const at = (s: SnapSummary | undefined, team: Team): Pair<number> => {
 		const pair: Pair<number> = [...score];

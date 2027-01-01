@@ -8,7 +8,8 @@ import { inBox, type PassStep } from './play.js';
 import { forecast } from './route.js';
 import { distance, type Ball, type Player, type Snap, type Vec } from './state.js';
 import { fromFirstBallStep } from './steps.js';
-import { knockLoose, recoverer } from './tackling.js';
+import { knockLoose } from './tackling.js';
+import { letGo } from './loose.js';
 
 interface Throw {
 	x: number;
@@ -586,24 +587,9 @@ function intercept(s: Snap, d: Player, x: number, y: number, tipped = false): tr
 }
 
 /** A backward pass on the ground is a live ball. */
-function looseBall(s: Snap, p: Player, x: number, y: number, why: string, by?: Player): true {
-	const q = recoverer(s, x, y);
-	const at = { x: round(x, 1), y: round(y, 1) };
-	if (q.side === 'D') {
-		s.log({
-			type: 'fumble',
-			carrier: p.index,
-			...(by && { by: by.index }),
-			recovered: q.index,
-			why,
-			...at
-		});
-		s.taker = q;
-		s.loose = true;
-		return s.finish('fumble', null, x, y);
-	}
-	s.log({ type: 'bobble', who: p.index, why, recovered: q.index, ...at });
-	return s.finish('tackle', q, clamp(x, 0, s.width), y);
+function looseBall(s: Snap, p: Player, x: number, y: number, why: string, by?: Player): false {
+	letGo(s, p, x, y, by, why);
+	return false;
 }
 
 /** Defenders under a low ball may get a hand on it. */

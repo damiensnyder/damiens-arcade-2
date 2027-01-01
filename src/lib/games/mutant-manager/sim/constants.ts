@@ -367,19 +367,49 @@ export const FUMBLE_GANG = 0.008;
 export const FUMBLE_SACK = 0.03;
 export const FUMBLE_MIN = 0.002;
 export const FUMBLE_MAX = 0.08;
-export const RECOVER_RADIUS = 5;
 
 /** A level from 1 to 9 on the scale the formulas use, where 3 is average. */
 export function scaled(level: number): number {
 	return 3 + (level - 5) * (2 / 3);
 }
 
-// --- after a turnover
+// --- a ball on the ground
 
+/** Nobody can pick it up before this. */
+export const LOOSE_LIVE = 0.5;
+/** How long a man needs to see that it's out, on top of his reaction time. */
+export const LOOSE_NOTICED = 0.1;
+/** What it keeps of the speed of the man who lost it, and how hard it is knocked any which way. */
+export const LOOSE_KEEPS = 0.4;
+export const LOOSE_KICK = 8;
+/** Seconds to fall, then hops: how many, the time and height of each but for what it has shrunk by, and how far it turns. */
+export const LOOSE_FALL = 0.3;
+export const LOOSE_HOPS = 4;
+export const LOOSE_HOP = 0.6;
+export const LOOSE_PEAK = 1.3;
+export const LOOSE_SHRINKS = 0.8;
+export const LOOSE_TURN = 80;
+/** How long it takes to lose most of its speed, off the ground and on it. */
+export const LOOSE_FLIES = 2;
+export const LOOSE_ROLLS = 0.9;
+/** This many from each team go for it. The others stay this far behind it. */
+export const LOOSE_CHASERS = 4;
+export const LOOSE_BACK = 4;
+/** Getting hold of it. With nobody from the other team this near, he picks it up and runs, a little slower at first. */
+export const LOOSE_REACH = 0.9;
+export const LOOSE_GRAB = 0.8;
+export const LOOSE_GRAB_PER_HANDS = 0.06;
+export const LOOSE_GRAB_CROWD = 0.12;
+export const LOOSE_SPACE = 3;
+export const LOOSE_STOOPS = 0.4;
+/** The nearest man has it after this long in any case. The play goes on for at least this long after it is picked up. */
+export const LOOSE_LONGEST = 6;
+export const LOOSE_TIME = 5;
 /** A man who was in the tackle needs this long to get up. */
 export const GET_UP = 1.2;
-/** A man who falls on a loose ball needs this long to be off with it. */
-export const SCOOP = 0.6;
+
+// --- after a turnover
+
 /** Yards to go after the ball is downed in the end zone it was taken in, as at the start of any other drive. */
 export const TOUCHBACK = 30;
 /** Taken this close to his own goal line, he can't be blamed for being carried over it. */

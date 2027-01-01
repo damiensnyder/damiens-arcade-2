@@ -10,6 +10,7 @@ import { ballAt, batBall, landBall } from './passing.js';
 import { PlayError, centerOf, type Play } from './play.js';
 import type { SnapResult } from './result.js';
 import { Rng } from './rng.js';
+import { goForLoose, looseHeight, rollBall } from './loose.js';
 import { turnOver } from './returns.js';
 import { DEEPEST, keepSides, spaceOut } from './spots.js';
 import { Player, Snap, type Picture, type Vec } from './state.js';
@@ -158,6 +159,9 @@ function frame(s: Snap): (number | null)[] {
 	if (s.ball?.inAir) {
 		const { x, y, height } = ballAt(s.ball, s.t);
 		row.push(round(x, 2), round(y, 2), round(height, 2));
+	} else if (s.loose) {
+		const { x, y } = s.loose;
+		row.push(round(x, 2), round(y, 2), round(looseHeight(s.loose, s.t), 2));
 	} else if (s.holder) {
 		// on its way back from the center
 		const f = s.t < s.snapAt ? clamp(s.t / s.snapAt, 0, 1) : 1;
@@ -227,7 +231,7 @@ function move(s: Snap): void {
 		return S;
 	});
 	const wanted = s.offense.map((p): Vec => {
-		const v = offenseMove(s, p);
+		const v = s.loose ? goForLoose(s, p, s.loose) : offenseMove(s, p);
 		const from = p.memory.dropY;
 		// a passer who can't find anyone doesn't keep drifting back
 		const tooDeep =
@@ -238,7 +242,9 @@ function move(s: Snap): void {
 			p.y <= from - C.PASSER_BACK_LIMIT;
 		return tooDeep && v[1] < 0 ? [v[0], 0] : v;
 	});
-	s.defense.forEach((d, i) => wanted.push(defenseMove(s, d, seen[i])));
+	s.defense.forEach((d, i) => 
+		wanted.push(s.loose ? goForLoose(s, d, s.loose) : defenseMove(s, d, seen[i]))
+	);
 	for (const d of s.defense) if (d.stunnedUntil > s.t) wanted[d.index] = [0, 0];
 	for (const p of s.players) if (p.downUntil > s.t) [p.vx, p.vy, wanted[p.index]] = [0, 0, [0, 0]];
 	for (const p of s.players)
@@ -284,7 +290,7 @@ function atTheLines(s: Snap): boolean {
 
 function outOfTime(s: Snap): boolean {
 	const h = s.holder;
-	if (s.t < C.PLAY_TIME - 1e-9 || s.ball?.inAir) return false;
+	if (s.t < s.endsAt - 1e-9 || s.ball?.inAir || s.loose) return false;
 	if (!h) return s.finish('incomplete', null);
 	const sack = h === s.snapTaker && !s.thrown && !s.handedOff && h.y < s.los;
 	s.log({ type: 'time', carrier: h.index, sack, x: round(h.x, 1), y: round(h.y, 1) });
@@ -295,6 +301,7 @@ function outOfTime(s: Snap): boolean {
 function step(s: Snap): boolean {
 	move(s);
 	s.t += C.DT;
+	if (rollBall(s)) return true;
 	const b = s.ball?.inAir ? s.ball : null;
 	if (b) {
 		for (const p of s.players)

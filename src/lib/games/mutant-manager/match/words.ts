@@ -56,7 +56,7 @@ export function resultText(
 }
 
 /** What a snap was, in the summary. */
-export function snapText({ outcome, pass, last, returned }: LoggedSnap): string {
+export function snapText({ outcome, pass, last, returned, fumbled }: LoggedSnap): string {
 	if (returned && last !== null && outcome !== 'fumble' && outcome !== 'safety')
 		return outcome === 'touchback' ? 'Touchback' : `#${last + 1}`;
 	switch (outcome) {
@@ -72,6 +72,7 @@ export function snapText({ outcome, pass, last, returned }: LoggedSnap): string 
 			return 'Safety';
 	}
 	if (last === null) return pass ? 'Pass' : 'Run';
+	if (fumbled) return `Fumble, kept by #${last + 1}`;
 	return `${pass ? 'Pass to' : 'Run by'} #${last + 1}`;
 }
 

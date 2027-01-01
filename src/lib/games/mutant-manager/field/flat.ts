@@ -135,11 +135,15 @@ export class FlatField implements Renderer {
 		if (ball && !ball.holder) this.loose(ball, scene, place(ball.x, ball.y));
 	}
 
-	private loose(ball: BallOnField, { target }: Scene, [x, y]: readonly [number, number]): void {
+	private loose(ball: BallOnField, { target, time }: Scene, [x, y]: readonly [number, number]): void {
 		const { c, yard: s } = this;
 		const up = Math.max(0, ball.height);
 		const size = s * (0.3 + up * 0.028);
-		const turn = target ? Math.atan2(target.x - ball.x, target.y - ball.y) : 0;
+		const turn = target
+			? Math.atan2(target.x - ball.x, target.y - ball.y)
+			: ball.waiting
+				? 0
+				: (ball.x + ball.y) * 2 + time * 3;
 		c.fillStyle = '#0d1f0a55';
 		c.beginPath();
 		c.ellipse(x + up * s * 0.1, y + up * s * 0.16, size * 0.62, size, turn, 0, 7);

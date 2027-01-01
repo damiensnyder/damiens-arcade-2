@@ -26,7 +26,7 @@ export type Team = typeof HOME | typeof AWAY;
 export type Pair<T> = [home: T, away: T];
 
 /** Goes up whenever the same seed gives another snap than before. Games on tape from an earlier one can't be shown again. */
-export const ENGINE = 9;
+export const ENGINE = 10;
 
 export const START = 30;
 export const DRIVES = 9;
@@ -111,6 +111,8 @@ export interface SnapSummary {
 	/** For the offense. Below zero it was a safety. */
 	points: number;
 	driveOver: boolean;
+	/** The ball was on the ground, and his team kept it. */
+	fumbled?: boolean;
 	/** What the other team did with a ball it took, as the first thing on its own drive. */
 	then?: SnapSummary;
 }
@@ -233,7 +235,8 @@ export function recordSnap(
 	const points = countPoints(game, outcome, last);
 	const taken = outcome === 'interception' || outcome === 'fumble';
 	const driveOver = isScore(outcome) || taken || down === DOWNS;
-	const summary: SnapSummary = { last, pass, points, driveOver };
+	const fumbled = !taken && result.events.some((e) => e.type === 'fumble');
+	const summary: SnapSummary = { last, pass, points, driveOver, fumbled };
 	if (!driveOver) {
 		game.down++;
 		game.yardsToGo = onField(yardsToGo - gain);

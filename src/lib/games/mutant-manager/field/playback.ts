@@ -115,6 +115,7 @@ export class Playback {
 		}
 		const lying = new Map<FieldMan, number>();
 		this.target = null;
+		const fumbles = result.events.filter((e) => e.type === 'fumble');
 		for (const e of result.events) {
 			if (e.t > time + 1e-6) break;
 			switch (e.type) {
@@ -147,16 +148,23 @@ export class Playback {
 				case 'incomplete':
 				case 'interception':
 				case 'contested':
-				case 'bobble':
+					this.target = null;
+					break;
 				case 'fumble':
 					this.target = null;
+					// the tackle that jarred it loose isn't the end
+					lying.clear();
+					for (const m of men) m.engaged = false;
+					break;
+				case 'recovery':
+					if (e.falls) lying.set(men[e.by], 1);
 					break;
 				case 'down':
 					if (time < e.until - 0.3) for (const who of e.who) lying.set(men[who], 0.9);
 					break;
 				case 'tackle':
 				case 'sack':
-					if (time < this.duration - 0.15) break;
+					if (time < this.duration - 0.15 || fumbles.some((f) => f.t >= e.t)) break;
 					lying.set(men[e.carrier], 1);
 					for (const by of e.by) lying.set(men[by], 0.8);
 			}

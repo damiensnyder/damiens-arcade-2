@@ -67,11 +67,12 @@ export function addToBox(result: SnapResult, offense: Box, defense: Box, isRetur
 		const box = result.men[man].side === 'O' ? offense : defense;
 		addStat(box[numberOf(result, man)], stat, amount);
 	};
-	const { outcome } = result;
+	const { outcome, events } = result;
 	const yards = Math.round(result.yards * 10) / 10;
+	const fumbles = events.filter((e) => e.type === 'fumble');
 	let passer: number | undefined;
 	let caught = false;
-	for (const e of result.events) {
+	for (const e of events) {
 		switch (e.type) {
 			case 'throw':
 				passer = e.from;
@@ -96,15 +97,17 @@ export function addToBox(result: SnapResult, offense: Box, defense: Box, isRetur
 			case 'sack':
 				for (const man of e.by) {
 					add(man, 'tackles');
-					if (yards < 0 && !isReturn) add(man, 'tacklesForLoss');
+					// one that jarred the ball loose counts from where it was made
+					const last = !fumbles.length || e.t > fumbles[fumbles.length - 1].t;
+					if (!isReturn && (last ? yards : e.y - result.los) < 0) add(man, 'tacklesForLoss');
 				}
 				break;
 			case 'fumble':
 				add(e.carrier, 'fumbles');
 				add(e.by, 'forced');
-				if (outcome === 'fumble') {
+				if (outcome === 'fumble' && e === fumbles[fumbles.length - 1]) {
 					add(e.carrier, 'lost');
-					add(e.by ?? e.recovered, 'takeaways');
+					add(e.by ?? result.taker, 'takeaways');
 				}
 				break;
 		}
@@ -112,16 +115,20 @@ export function addToBox(result: SnapResult, offense: Box, defense: Box, isRetur
 	if (isReturn) return;
 	const { last } = whoCarried(result);
 	if (last === null || outcome === 'incomplete' || outcome === 'interception') return;
-	const line = offense[last];
-	const touchdown = outcome === 'td' ? 1 : 0;
+	// what a teammate does with a ball he picks up is neither a run nor a catch
+	const [lost] = fumbles;
+	const own = !lost || numberOf(result, lost.carrier) === last;
+	const line = offense[own ? last : numberOf(result, lost.carrier)];
+	const gained = own ? yards : Math.min(yards, Math.round((lost.y - result.los) * 10) / 10);
+	const touchdown = own && outcome === 'td' ? 1 : 0;
 	if (caught) {
-		add(passer, 'passYards', yards);
-		addStat(line, 'catchYards', yards);
+		add(passer, 'passYards', gained);
+		addStat(line, 'catchYards', gained);
 		add(passer, 'passTouchdowns', touchdown);
 		addStat(line, 'catchTouchdowns', touchdown);
-	} else if (!result.events.some((e) => e.type === 'sack')) {
+	} else if (!events.some((e) => e.type === 'sack')) {
 		addStat(line, 'runs');
-		addStat(line, 'runYards', yards);
+		addStat(line, 'runYards', gained);
 		addStat(line, 'runTouchdowns', touchdown);
 	}
 }

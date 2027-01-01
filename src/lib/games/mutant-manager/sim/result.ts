@@ -50,21 +50,15 @@ export type SnapEvent = { t: number } & (
 			by?: number;
 	  } & At)
 	| ({ type: 'interception'; by: number; tipped?: true } & At)
-	/** A backward pass on the ground, recovered by the offense. */
-	| ({ type: 'bobble'; who: number; why: string; recovered: number } & At)
-	| ({
-			type: 'fumble';
-			carrier: number;
-			by?: number;
-			recovered: number;
-			own?: true;
-			why?: string;
-	  } & At)
+	/** Knocked out of his hands, or a backward pass nobody caught. */
+	| ({ type: 'fumble'; carrier: number; by?: number; why?: string } & At)
+	/** Somebody has a ball that was on the ground. */
+	| ({ type: 'recovery'; by: number; falls?: true } & At)
 	| { type: 'engage' | 'climb' | 'chip'; blocker: number; defender: number }
 	| { type: 'shed' | 'slip'; defender: number; blockers: number[] }
 	| { type: 'broken_tackle' | 'fight'; carrier: number; by: number[] }
 	| ({ type: 'tackle' | 'sack'; carrier: number; by: number[] } & At)
-	/** Still on the ground from the tackle that jarred the ball loose. */
+	/** On the ground, from the tackle that jarred the ball loose or because he fell on it. */
 	| { type: 'down'; who: number[]; until: number }
 	| { type: 'scramble'; who: number; why?: 'pressure' | 'lane' }
 	/** Left the path he was given. */

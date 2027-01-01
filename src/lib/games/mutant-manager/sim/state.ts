@@ -1,5 +1,6 @@
 // Everything the simulator knows while a play is running.
 
+import type { LooseBall } from './loose.js';
 import type { Levels, TeamSize } from '../parts.js';
 import { FIELD_WIDTH } from '../parts.js';
 import * as C from './constants.js';
@@ -270,11 +271,13 @@ export class Snap {
 	/** Whether the offense blocks for a runner, as of a tick. */
 	leading = { tick: -1, now: false };
 
-	/** Who took the ball from the offense, and who went down with the man who lost it. */
+	/** A ball on the ground. */
+	loose: LooseBall | null = null;
+	/** Who took the ball from the offense, and whether he went down with it. */
 	taker: Player | null = null;
-	fallen = new Set<Player>();
-	/** He got it off the ground, and not out of the air. */
-	loose = false;
+	takerFell = false;
+	/** When the whistle blows, whatever is going on. */
+	endsAt = C.PLAY_TIME;
 	/** On a return: where it began. */
 	takenAt: Vec | null = null;
 

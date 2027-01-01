@@ -487,6 +487,7 @@ export class SolidField implements Renderer {
 			if (ball.waiting) this.ball.rotation.set(0, 0, 0);
 			else if (target)
 				this.ball.rotation.set(0, Math.atan2(ball.x - target.x, target.y - ball.y), time * 16);
+			else this.ball.rotation.set((ball.x + ball.y) * 2, time * 3, 0);
 		}
 		this.ring.visible = !!target;
 		if (target) {
