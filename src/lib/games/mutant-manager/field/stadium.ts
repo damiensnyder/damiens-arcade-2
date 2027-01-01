@@ -1,7 +1,7 @@
 // The scene that games, replays and practice share. They say who lines up where and which snap to show, and it does the rest.
 
 import type { TeamSize } from '../parts.js';
-import { idsOf, placesOf, spotOf, type PlayModel, type Side } from '../plays/model.js';
+import { idsOf, placesOf, spotOf, standingOf, type PlayModel, type Side } from '../plays/model.js';
 import type { SnapResult } from '../sim/result.js';
 import { DEEPEST, spaceOut, type Over } from '../sim/spots.js';
 import type { Pen } from './ink.js';
@@ -107,8 +107,11 @@ export class Stadium implements Scene {
 			m.toY = Math.min(5.5, line + 4.5 + (behind ? 2.6 : 0));
 		});
 		if (!offense || !defense) return;
-		// while a play is drawn everybody stands where he was put, unless he had to be moved in from behind the end zone
-		if (this.quick && !defenders.some((m) => m.toY === DEEPEST)) return;
+		// while a play is drawn the offense stands where it was put, unless someone had to be moved in from behind the end zone
+		if (this.quick && !defenders.some((m) => m.toY === DEEPEST)) {
+			standingOf(defense, offense, dragged).forEach(([x], i) => (defenders[i].toX = x));
+			return;
+		}
 		// men who are too close stand apart, as the snap will have them
 		const half = halfWidth(size);
 		const space = (side: Side, men: FieldMan[], over: (Over | null)[] = []) => {

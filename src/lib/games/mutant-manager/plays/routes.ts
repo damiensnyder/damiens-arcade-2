@@ -5,8 +5,8 @@ import type { PlayerId } from '../sim/play.js';
 import {
 	goDirection,
 	idsOf,
-	placesOf,
 	spotOf,
+	standingOf,
 	type PlayModel,
 	type Spot,
 	type Step
@@ -125,9 +125,9 @@ export function defenseLines(m: PlayModel, offense: PlayModel): DefenseLines {
 			}
 		}
 	};
-	const places = offense && placesOf(m, offense);
+	const places = offense && standingOf(m, offense);
 	for (const [i, id] of idsOf(m).entries()) {
-		const spot = places?.[i].at ?? spotOf(m.players[id], null);
+		const spot = places?.[i] ?? spotOf(m.players[id], null);
 		out.spots.push(spot);
 		follow(m.players[id].steps, spot);
 	}

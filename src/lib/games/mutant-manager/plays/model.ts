@@ -2,7 +2,7 @@
 // `fromRaw` and `toRaw` go between the two. The field names here are those of exported playbooks, so they stay as they are.
 
 import { FIELD_WIDTH, type TeamSize } from '../parts.js';
-import { keepSides, type Over } from '../sim/spots.js';
+import { keepSides, spaceOut, type Over } from '../sim/spots.js';
 import type { PlayerId, RawAlign, RawPlay, RawPlayer, RawStep } from '../sim/play.js';
 
 export type Side = 'O' | 'D';
@@ -226,6 +226,29 @@ export function placesOf(
 		};
 	});
 	return keepSides(places).map((x, i) => ({ at: [x, places[i].y], over: places[i].over }));
+}
+
+/** Where a defense is shown standing while it's drawn: as the snap will have it, with nobody on top of a teammate. */
+export function standingOf(
+	defense: PlayModel,
+	offense: PlayModel,
+	dragged: PlayerId | null = null
+): Spot[] {
+	const width = FIELD_WIDTH[sizeOf(offense)];
+	const places = placesOf(defense, offense, dragged);
+	const men = places.map(({ at: [x, y], over }) => ({
+		side: 'D' as const,
+		x: x + width / 2,
+		y,
+		over
+	}));
+	const held = dragged ? idsOf(defense).indexOf(dragged) : -1;
+	spaceOut(
+		men.filter((_, i) => i !== held),
+		width,
+		0
+	);
+	return men.map(({ x, y }): Spot => [x - width / 2, y]);
 }
 
 /** Everybody is counted from the nearer sideline, so with 9 men there are 1 to 5 from the left and 1 to 4 from the right. */

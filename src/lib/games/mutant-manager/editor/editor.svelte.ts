@@ -31,6 +31,7 @@ import {
 	round1,
 	sizeOf,
 	spotOf,
+	standingOf,
 	takerOf,
 	type Area,
 	type Open,
@@ -128,7 +129,7 @@ export class Editor {
 	}
 	placeOf(id: PlayerId): Spot {
 		if (this.side === 'O') return spotOf(this.play.players[id], this.offense);
-		return placesOf(this.play, this.offense, this.held)[numberOf(id) - 1].at;
+		return standingOf(this.play, this.offense, this.held)[numberOf(id) - 1];
 	}
 	brainsOf(id: PlayerId): { used: number; has: number } {
 		return {
@@ -298,7 +299,7 @@ export class Editor {
 	lineUpOver(over: string): void {
 		const { man, offense } = this;
 		if (!man) return;
-		const at = this.placeOf(man);
+		const at = placesOf(this.play, offense)[numberOf(man) - 1].at;
 		this.change((play) => {
 			const me = play.players[man];
 			if (over) {
