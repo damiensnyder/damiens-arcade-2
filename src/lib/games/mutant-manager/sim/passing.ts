@@ -21,8 +21,9 @@ interface Throw {
 	lob: boolean;
 	/** He makes a cut while the ball is on its way. */
 	afterCut: boolean;
-	/** How fast he'll be going when it gets there. */
+	/** How fast he'll be going when it gets there, and which way. */
 	speed: number;
+	way: Vec;
 	/** As far as the passer can throw it, the way he is moving. */
 	range: number;
 }
@@ -122,9 +123,9 @@ function throwAt(s: Snap, p: Player, to: Player, speed: number, range: number): 
 			s.forcing;
 		open = !s.defense.some((d) => reachTime(s, d, x, y, C.OPEN_CONTEST_RADIUS) < flight + margin);
 	}
+	const [ux, uy, yards] = unit(x - from[0], y - from[1]);
 	if (open) {
 		// nobody standing between him and the ball either
-		const [ux, uy, yards] = unit(x - from[0], y - from[1]);
 		open =
 			yards <= 1 ||
 			!s.defense.some((d) => {
@@ -145,6 +146,7 @@ function throwAt(s: Snap, p: Player, to: Player, speed: number, range: number): 
 		lob: false,
 		afterCut: path.cuts.some((k) => k * C.DT < flight),
 		speed: met.speed,
+		way: [ux, uy],
 		range
 	};
 }
@@ -187,6 +189,7 @@ export function planBackward(s: Snap, p: Player, to: Player): Throw {
 		lob: false,
 		afterCut: false,
 		speed: met?.speed ?? 0,
+		way: [0, 0],
 		range: longestThrow(p)
 	};
 }
@@ -220,6 +223,30 @@ function backwardError(p: Player, yards: number): number {
 			L.longPerYard * Math.max(0, yards - L.longYards - L.longYardsPerArms * p.arms)) *
 		L.error
 	);
+}
+
+/**
+ * A man on the run can slow down for a deep ball but can't speed up for one, so it comes down a little behind where he
+ * would be at full speed. Not if anyone on defense could get to it there.
+ */
+function underthrow(s: Snap, p: Player, plan: Throw, x: number, y: number, error: number): number {
+	const { flight, way } = plan;
+	const [ux, uy] = unit(x - p.x, y - p.y);
+	const back =
+		C.UNDERTHROW *
+		error *
+		clamp((flight - C.DEEP_FLIGHT) / C.UNDERTHROW_RAMP, 0, 1) *
+		Math.min(1, plan.speed / C.MISS.fullSpeed) *
+		clamp(2 * (way[0] * ux + way[1] * uy), 0, 1);
+	if (back < 0.05) return 0;
+	const contested = asSeen(s, p, () =>
+		s.defense.some(
+			(d) =>
+				reachTime(s, d, x - way[0] * back, y - way[1] * back, C.CONTEST_RANGE) <
+				flight + C.UNDERTHROW_ROOM
+		)
+	);
+	return contested ? 0 : back;
 }
 
 export function throwBall(s: Snap, p: Player, to: Player, plan: Throw, hot = false): void {
@@ -266,6 +293,12 @@ export function throwBall(s: Snap, p: Player, to: Player, plan: Throw, hot = fal
 	}
 	const aimX = x;
 	const aimY = y;
+	// past his range it is short enough already
+	if (!backward && hypot(plan.x - p.x, plan.y - p.y) <= plan.range) {
+		const back = underthrow(s, p, plan, x, y, error);
+		x -= plan.way[0] * back;
+		y -= plan.way[1] * back;
+	}
 	const along = s.rng.gauss(0, error);
 	const across = s.rng.gauss(0, error * 0.7);
 	x += ux * along - uy * across;
