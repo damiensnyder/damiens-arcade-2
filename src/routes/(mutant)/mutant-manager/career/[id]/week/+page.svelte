@@ -19,7 +19,7 @@
 	import LevelColumn from '$lib/games/mutant-manager/ui/parts/LevelColumn.svelte';
 	import TopBar from '$lib/games/mutant-manager/ui/parts/TopBar.svelte';
 	import { matchupSizes, useStage } from '$lib/games/mutant-manager/ui/stage.svelte.js';
-	import { capitalize, ordinal, score } from '$lib/games/mutant-manager/ui/text.js';
+	import { capitalize, number, ordinal, score } from '$lib/games/mutant-manager/ui/text.js';
 
 	const career = $derived(game.career!);
 	const base = $derived(`/mutant-manager/career/${career.id}`);
@@ -78,7 +78,9 @@
 				<p>
 					{#if place}{score(place.wins, place.losses)}, {ordinal(place.place)}{/if}
 				</p>
-				{#if progress}<em class="score">{progress.score[(side === 0) === home ? 0 : 1]}</em>{/if}
+				{#if progress}
+					<em class="score">{number(progress.score[(side === 0) === home ? 0 : 1])}</em>
+				{/if}
 				<div class="mutants">
 					{#each mutants as levels, index (index)}
 						{@const background = laneOf(team, index)}

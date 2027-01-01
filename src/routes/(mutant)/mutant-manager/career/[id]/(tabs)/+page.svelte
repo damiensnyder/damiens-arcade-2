@@ -20,7 +20,7 @@
 	import TeamHeader from '$lib/games/mutant-manager/ui/parts/TeamHeader.svelte';
 	import TeamRow from '$lib/games/mutant-manager/ui/parts/TeamRow.svelte';
 	import TeamWall from '$lib/games/mutant-manager/ui/parts/TeamWall.svelte';
-	import { score } from '$lib/games/mutant-manager/ui/text.js';
+	import { number, score } from '$lib/games/mutant-manager/ui/text.js';
 
 	const career = $derived(game.career!);
 	const base = $derived(`/mutant-manager/career/${career.id}`);
@@ -91,7 +91,7 @@
 						<i>{label}</i>
 						{#each g ? [g.away, g.home] : [] as team, i (team)}
 							<span style={teamStyle(team)} class:out={result && result[1 - i] < result[i]}>
-								{team}<b>{result?.[1 - i] ?? ''}</b>
+								{team}<b>{result ? number(result[1 - i]) : ''}</b>
 							</span>
 						{:else}
 							<span></span><span></span>
@@ -114,8 +114,8 @@
 				<b class="rank">{i + 1}</b>
 				<b class="name wide" class:big={open === row.team}>{row.team}</b>
 				<b class="record">{score(row.wins, row.losses)}</b>
-				<i class="second">{row.pointsFor}</i>
-				<i class="third">{row.pointsAgainst}</i>
+				<i class="second">{number(row.pointsFor)}</i>
+				<i class="third">{number(row.pointsAgainst)}</i>
 				<i class="end">{nextFor(row.team)}</i>
 				{#snippet inside()}
 					<GameTiles

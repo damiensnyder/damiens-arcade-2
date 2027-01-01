@@ -3,7 +3,7 @@
 	import { isTaped, type Drive } from '../sim/log.js';
 	import type { Team } from '../sim/game.js';
 	import type { Kit } from '../ui/colors.js';
-	import { number, score } from '../ui/text.js';
+	import { score, signed } from '../ui/text.js';
 	import { downText, driveText, snapText } from './words.js';
 
 	interface Props {
@@ -18,7 +18,6 @@
 	}
 	let { drives, left, names, kits, at = null, onpick }: Props = $props();
 
-	const signed = (v: number) => (Math.round(v) > 0 ? '+' : '') + number(Math.round(v));
 	/** How many snaps came before each drive. A return belongs to the snap before it. */
 	const before = $derived.by(() => {
 		let n = 0;
@@ -67,7 +66,7 @@
 					<span class="down">{downText(snap)}</span>
 					{#if snap.name}<span>{snap.name}</span>{/if}
 					<span>{snapText(snap)}</span>
-					<b>{signed(snap.yards)}</b>
+					<b>{signed(Math.round(snap.yards))}</b>
 				</svelte:element>
 			{/each}
 		</section>

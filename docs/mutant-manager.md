@@ -8,7 +8,7 @@ This was ported from the prototype page, version 1798496466-da4b. It reads what 
 
 - 9 a side is the main game. 7v7 and 11v11 are there too, for a career or for practice.
 - Each team gets nine drives of four downs, starting 30 yards out. The visitors start. There are no kicks.
-- A mutant's first touchdown is worth 3, the second 4, and so on. A safety is worth 1 to the defense.
+- A mutant's first touchdown is worth 3, the second 4, and so on. A safety costs the team of whoever was downed what his next touchdown would have been worth, and makes that worth 1 less, though never less than 0. So a mutant's footballs can go below zero, and so can a team's score.
 - The game is over early once the team that's behind can't catch up in what's left of its nine drives, even if its best scorer gets into the end zone on every one. Safeties don't count for that. It goes on while it's tied after nine drives.
 - That is with the mercy rule on, as it usually is. With it off, a game only ends when the team that's behind has had at least nine drives, no fewer than the other team, and didn't score on its last one. It's a rule of the game (`Rules` in `sim/game.ts`), which a career takes from the settings.
 - Nine body parts have a level from 1 to 9. The higher ones cost much more to service. The cap is $50M in Tier III, $200M in Tier II and $1B in Tier I at 9 a side, and in proportion to the number of players otherwise.

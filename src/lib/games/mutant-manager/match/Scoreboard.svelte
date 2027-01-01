@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Kit } from '../ui/colors.js';
 	import Ball from '../ui/parts/Ball.svelte';
+	import { number } from '../ui/text.js';
 
 	interface Props {
 		names: readonly [left: string, right: string];
@@ -22,7 +23,7 @@
 			{names[i]}
 		</span>
 		{#if ball === i}<i><Ball /></i>{/if}
-		<b>{score[i]}</b>
+		<b>{number(score[i])}</b>
 	</div>
 {/snippet}
 

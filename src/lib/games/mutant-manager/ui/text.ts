@@ -7,11 +7,15 @@ export const ordinal = (n: number) => {
 	return n + ((!teen && ['th', 'st', 'nd', 'rd'][n % 10]) || 'th');
 };
 
-/** Numbers separated by a proper dash, like a score or a record. */
-export const score = (...numbers: number[]) => numbers.join('–');
-
 /** A whole number, or with one decimal, with a proper minus. */
 export const number = (v: number, decimals = 0) => v.toFixed(decimals).replace(/^-/, '−');
+
+/** The same with a plus when it's more than nothing. */
+export const signed = (v: number) => (v > 0 ? '+' : '') + number(v);
+
+/** Numbers separated by a proper dash, like a score or a record. */
+export const score = (...numbers: number[]) =>
+	numbers.map((n) => number(n)).join(numbers.some((n) => n < 0) ? ' – ' : '–');
 
 export const capitalize = (text: string) => text[0].toUpperCase() + text.slice(1);
 

@@ -474,7 +474,7 @@ export class Match {
 		let team = offense;
 		let end = summary;
 		for (; end.then; end = end.then) team = other(team);
-		if (end.points > 0) this.scorer = { team, man: end.last!, points: end.points };
+		if (end.points) this.scorer = { team, man: end.last!, points: end.points };
 		this.result = this.tell(this.log.at(-1)!.snaps.at(-1)!, team);
 		this.to('dead');
 	}
@@ -576,7 +576,8 @@ export class Match {
 				}
 				break;
 			case 'dead':
-				if (stadium.playback!.after > (this.scorer ? CELEBRATE : REST)) this.next();
+				if (stadium.playback!.after > (this.scorer && this.scorer.points > 0 ? CELEBRATE : REST))
+					this.next();
 		}
 		return rate;
 	}

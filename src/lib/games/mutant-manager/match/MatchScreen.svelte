@@ -12,6 +12,7 @@
 	import { Lesson, type Match } from './match.svelte.js';
 	import PlayCards from './PlayCards.svelte';
 	import Scoreboard from './Scoreboard.svelte';
+	import { scorerText } from './words.js';
 
 	interface Props {
 		match: Match;
@@ -49,7 +50,7 @@
 	const round = $derived(Math.ceil(match.drive / 2));
 	const note = $derived.by(() => {
 		if (match.rewatching) return '';
-		if (match.scorer) return `#${match.scorer.man + 1}, +${match.scorer.points}`;
+		if (match.scorer) return scorerText(match.scorer.man, match.scorer.points);
 		if (match.result || lesson) return '';
 		return `Drive ${round}` + (round > DRIVES ? '' : ` of ${DRIVES}`);
 	});
@@ -115,7 +116,7 @@
 				mutants={teams[team].mutants}
 				kit={kits[seat(team)]}
 				touchdowns={match.touchdowns[team]}
-				scorer={match.scorer?.team === team ? match.scorer.man : null}
+				scorer={match.scorer?.team === team && match.scorer.points > 0 ? match.scorer.man : null}
 			/>
 		{/each}
 		<div class="choices" inert={match.rewatching}>

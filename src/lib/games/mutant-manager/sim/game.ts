@@ -4,7 +4,8 @@
 //   Each team gets nine drives of four downs, starting 30 yards out. The visitors have the ball first.
 //   After an interception or a lost fumble the other team's drive begins with the return, and goes on from wherever that
 //   ends. A return that scores is all of that drive.
-//   A man's first touchdown is worth 3, his second 4, and so on. A safety is worth 1 to the defense.
+//   A man's first touchdown is worth 3, his second 4, and so on. A safety costs his team
+//   what his next touchdown would be worth, and makes that worth 1 less.
 //   It ends early once the team that's behind can't catch up in the drives it has left, even if its best scorer gets into
 //   the end zone on all of them, and goes on while it's tied after nine.
 //   Without the mercy rule, whoever is behind after nine drives goes on for as long as they score.
@@ -25,7 +26,7 @@ export type Team = typeof HOME | typeof AWAY;
 export type Pair<T> = [home: T, away: T];
 
 /** Goes up whenever the same seed gives another snap than before. Games on tape from an earlier one can't be shown again. */
-export const ENGINE = 5;
+export const ENGINE = 6;
 
 export const START = 30;
 export const DRIVES = 9;
@@ -60,9 +61,10 @@ export interface GameState {
 	score: Pair<number>;
 	/** What a first touchdown is worth. */
 	touchdown: number;
+	/** How many each man has scored, less one for every safety, which may take him below zero. */
 	touchdowns: Pair<number[]>;
 	box: Pair<Box>;
-	/** What each drive came to, in points. -1 is a safety. */
+	/** What each drive came to, in points. Below zero it was a safety. */
 	drives: Pair<number[]>;
 	/** What each team's defense has been through. */
 	met: Pair<Met[]>;
@@ -106,7 +108,7 @@ export interface SnapSummary {
 	/** Who had the ball last, by number from 0. */
 	last: number | null;
 	pass: boolean;
-	/** For the offense. -1 is a safety. */
+	/** For the offense. Below zero it was a safety. */
 	points: number;
 	driveOver: boolean;
 	/** What the other team did with a ball it took, as the first thing on its own drive. */
@@ -169,15 +171,17 @@ function endDrive(game: GameState, points: number, next: number, over: typeof is
 	game.yardsToGo = next;
 }
 
+const isScore = (outcome: Outcome) => outcome === 'td' || outcome === 'safety';
+
 /** The points for a snap or a return, if it came to any. */
 function countPoints(game: GameState, outcome: Outcome, last: number | null): number {
-	const { offense } = game;
-	if (outcome === 'safety') {
-		game.score[other(offense)]++;
-		return -1;
-	}
-	if (outcome !== 'td' || last === null) return 0;
-	const points = game.touchdown + game.touchdowns[offense][last]++;
+	if (!isScore(outcome) || last === null) return 0;
+	const { offense, touchdown } = game;
+	const had = game.touchdowns[offense];
+	// a touchdown is never worth less than nothing
+	const worth = touchdown + had[last];
+	const points = outcome === 'td' ? worth : 0 - worth;
+	had[last] = outcome === 'td' ? had[last] + 1 : Math.max(-touchdown, had[last] - 1);
 	game.score[offense] += points;
 	addStat(game.box[offense][last], 'points', points);
 	return points;
@@ -195,7 +199,7 @@ function countReturn(
 	addToBox(then, game.box[offense], game.box[other(offense)], true);
 	const { last } = whoCarried(then);
 	const points = countPoints(game, outcome, last);
-	const driveOver = points !== 0 || outcome === 'fumble';
+	const driveOver = isScore(outcome) || outcome === 'fumble';
 	const summary: SnapSummary = { last, pass: false, points, driveOver };
 	if (!driveOver) {
 		game.yardsToGo = outcome === 'touchback' ? START : onField(-then.los - then.yards);
@@ -228,14 +232,19 @@ export function recordSnap(
 
 	const points = countPoints(game, outcome, last);
 	const taken = outcome === 'interception' || outcome === 'fumble';
-	const driveOver = points !== 0 || taken || down === DOWNS;
+	const driveOver = isScore(outcome) || taken || down === DOWNS;
 	const summary: SnapSummary = { last, pass, points, driveOver };
 	if (!driveOver) {
 		game.down++;
 		game.yardsToGo = onField(yardsToGo - gain);
 		return summary;
 	}
-	endDrive(game, points, points ? START : onField(FIELD_LENGTH - (yardsToGo - gain)), over);
+	endDrive(
+		game,
+		points,
+		isScore(outcome) ? START : onField(FIELD_LENGTH - (yardsToGo - gain)),
+		over
+	);
 	return taken ? { ...summary, then: countReturn(game, result.then, over) } : summary;
 }
 
