@@ -50,7 +50,10 @@
 	const round = $derived(Math.ceil(match.drive / 2));
 	const note = $derived.by(() => {
 		if (match.rewatching) return '';
-		if (match.scorer) return scorerText(match.scorer.man, match.scorer.points);
+		if (match.scorer) {
+			const { team, man, points } = match.scorer;
+			return scorerText(match.teams[team].mutants[man].name, points);
+		}
 		if (match.result || lesson) return '';
 		return `Drive ${round}` + (round > DRIVES ? '' : ` of ${DRIVES}`);
 	});
@@ -108,7 +111,11 @@
 	{:else if summary}
 		<DriveList drives={match.log} left={mine} {names} {kits} />
 	{:else}
-		<div class="down" class:long={match.title.length > 18}>
+		<div
+			class="down"
+			class:long={match.title.length > (match.scorer ? 14 : 18)}
+			class:longer={match.scorer && match.title.length > 18}
+		>
 			{match.title}<i class:score={match.scorer && !match.rewatching}>{note}</i>
 		</div>
 		{#each [mine, theirs] as team (team)}
@@ -193,8 +200,16 @@
 		font-size: 32px;
 	}
 
+	.down.longer {
+		font-size: 28px;
+	}
+
 	.down i {
+		overflow: hidden;
 		margin-left: auto;
+		padding-left: 16px;
+		line-height: 1.3;
+		text-overflow: ellipsis;
 		font-size: 22px;
 		color: var(--muted);
 	}

@@ -76,7 +76,7 @@ export function snapText({ outcome, pass, last, returned }: LoggedSnap): string 
 }
 
 /** Who scored, or was downed for a safety, and what it came to. */
-export const scorerText = (man: number, points: number) => `#${man + 1}, ${signed(points)}`;
+export const scorerText = (who: string, points: number) => `${who}, ${signed(points)}`;
 
 export function driveText({ snaps, over }: Drive): string {
 	const end = snaps.at(-1);
@@ -84,13 +84,13 @@ export function driveText({ snaps, over }: Drive): string {
 	if (!over) return 'In progress';
 	switch (end.outcome) {
 		case 'td':
-			return `Touchdown, ${scorerText(end.last!, end.points)}`;
+			return `Touchdown, ${scorerText(`#${end.last! + 1}`, end.points)}`;
 		case 'interception':
 			return 'Interception';
 		case 'fumble':
 			return 'Fumble lost';
 		case 'safety':
-			return `Safety, ${scorerText(end.last!, end.points)}`;
+			return `Safety, ${scorerText(`#${end.last! + 1}`, end.points)}`;
 		default:
 			return 'Turnover on downs';
 	}
