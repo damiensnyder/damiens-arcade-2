@@ -52,7 +52,7 @@
 	{#if replay.broken}
 		<p>The rest of this replay can’t be shown.</p>
 	{/if}
-	<div class="down">{replay.title}<i>{replay.scorer}</i></div>
+	<div class="down" class:long={replay.title.length > 18}>{replay.title}<i>{replay.scorer}</i></div>
 	<DriveList
 		drives={replay.log}
 		left={HOME}
@@ -116,6 +116,10 @@
 		font-size: 44px;
 		line-height: 1;
 		white-space: nowrap;
+	}
+
+	.down.long {
+		font-size: 32px;
 	}
 
 	.down i {

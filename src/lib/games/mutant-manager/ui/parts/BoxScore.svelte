@@ -38,7 +38,11 @@
 			by: 'passYards',
 			text: (v) => `${v('completions')} of ${v('attempts')} for ${v('passYards')} yards`
 		},
-		{ by: 'runYards', text: (v) => `${v('runs')} rushes, ${v('runYards')} yards` },
+		{
+			by: 'runYards',
+			text: (v) =>
+				`${v('runs')} ${v('runs') === '1' ? 'carry' : 'carries'}, ${v('runYards')} yards`
+		},
 		{ by: 'catchYards', text: (v) => `${v('catches')} catches, ${v('catchYards')} yards` },
 		{ by: 'tackles', text: (v) => `${v('tackles')} tackles` }
 	];

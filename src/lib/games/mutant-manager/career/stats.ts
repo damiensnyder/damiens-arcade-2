@@ -15,6 +15,9 @@ export const LEADERS: readonly { stat: Stat; name: string }[] = [
 	{ stat: 'points', name: 'Points' }
 ];
 
+/** But rushing is shown before receiving. These are places in LEADERS. */
+export const LEADERS_SHOWN = [0, 2, 1, 3, 4];
+
 export interface TeamTotals {
 	games: number;
 	box: Box;
