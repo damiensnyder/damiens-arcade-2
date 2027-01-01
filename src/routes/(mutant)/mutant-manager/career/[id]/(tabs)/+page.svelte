@@ -73,6 +73,7 @@
 {:else}
 	<TeamHeader label={LEAGUES[id].name} onpick={() => (picking = true)}>
 		<a class="history" href="{base}/history?league={id}">League history</a>
+		<a class="history" href="{base}/history">Team history</a>
 		<span style="left: calc(830px + var(--wider) / 2)">W–L</span>
 		<span style="left: calc(930px + var(--wider) / 2)"><abbr title="Points for">PF</abbr></span>
 		<span style="left: calc(1020px + var(--wider) / 2)"><abbr title="Points against">PA</abbr></span>

@@ -85,6 +85,7 @@
 				<b
 					class="when"
 					class:now={career.phase === 'season' && parseInt(key) === career.week}
+					class:playoff={key.startsWith('p')}
 				>
 					{label}
 				</b>
@@ -146,6 +147,18 @@
 	.now {
 		text-decoration: underline 4px;
 		text-underline-offset: 6px;
+	}
+
+	.playoff {
+		left: 22px !important;
+		display: flex;
+		align-items: center;
+		width: 200px;
+		height: 100%;
+		padding-left: 24px;
+		border-right: 4px solid var(--ink);
+		background: var(--yellow);
+		color: var(--ink);
 	}
 
 	.big {

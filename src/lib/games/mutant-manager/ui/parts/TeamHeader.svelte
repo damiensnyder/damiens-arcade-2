@@ -15,7 +15,7 @@
 <header>
 	<button onclick={onpick} aria-expanded={open}>
 		{#if team}<TeamTag {team} />{/if}
-		<span>{label}</span>
+		<span class:long={label.length > 32}>{label}</span>
 	</button>
 	{@render children?.()}
 </header>
@@ -39,6 +39,10 @@
 		padding: 0 24px;
 		font-size: 26px;
 		font-weight: 800;
+	}
+
+	.long {
+		font-size: 19px;
 	}
 
 	button::after {
