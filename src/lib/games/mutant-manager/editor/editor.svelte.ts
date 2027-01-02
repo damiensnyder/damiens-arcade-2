@@ -250,8 +250,15 @@ export class Editor {
 				mates
 					.filter((id) => this.play.players[id].align[1] < -2)
 					.sort((a, b) => by(a) - by(b))[0] ?? mates[0];
-		if (s.k === 'man')
-			Object.assign(s, aimAt(nearest(fromLeft(offense), this.placeOf(man)), offense));
+		if (s.k === 'man') {
+			const [x, y] = placesOf(this.play, offense)[numberOf(man) - 1].at;
+			const off = ([, at]: [PlayerId, Spot]) => Math.abs(at[0] - x);
+			const men = fromLeft(offense);
+			const closest = Math.min(...men.map(off));
+			// of men behind each other, the one in front
+			const level = men.filter((m) => off(m) < closest + 0.05);
+			Object.assign(s, aimAt(nearest(level, [x, y]), offense));
+		}
 		if (s.k === 'zone')
 			s.box = { x0: at[0] - 4, x1: at[0] + 4, y0: Math.max(0, at[1] - 3), y1: at[1] + 4 };
 		if (s.k === 'option') s.region = { x0: at[0] - 3, x1: at[0] + 3, y0: at[1], y1: at[1] + 5 };

@@ -64,11 +64,11 @@
 		{#if !atLine}
 			<span class:bad={brains.used > brains.has}>{brains.used}/{brains.has} brains used</span>
 		{/if}
-		{#if all}
+		{#if all && atLine}
 			<span>
 				{left === all
 					? `${all} ${all === 1 ? 'adjustment' : 'adjustments'}`
-					: `${left} of ${all} adjustments left`}{atLine ? '' : ' before the snap'}
+					: `${left} of ${all} adjustments left`}
 			</span>
 		{/if}
 		{#if !atLine}

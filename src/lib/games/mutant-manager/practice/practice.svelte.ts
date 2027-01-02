@@ -11,7 +11,7 @@ import { Stadium } from '../field/stadium.js';
 import { exportPlaybook, importPlaybook } from '../files/playbook.js';
 import { canRun, rawOf } from '../match/team.js';
 import type { Mutant, TeamSize } from '../parts.js';
-import { emptied, numberOf, ordinaryLineup } from '../plays/edit.js';
+import { emptied, filledIn, numberOf, ordinaryLineup, same } from '../plays/edit.js';
 import {
 	brainsFor,
 	canSnap,
@@ -516,8 +516,7 @@ export class Practice {
 		this.refresh('O');
 	}
 
-	private changeFormations(change: (list: Formation[]) => Formation[]): void {
-		const { side } = this;
+	private changeFormations(change: (list: Formation[]) => Formation[], side = this.side): void {
 		const book = this.bookOf(side);
 		const formations = change(book[side]);
 		if (book.career) {
@@ -570,7 +569,7 @@ export class Practice {
 		const m = ordinaryLineup(side, this.teamOf(side).mutants);
 		this.changeFormations((l) => [
 			...l,
-			{ name: 'New formation', plays: [{ name: 'New play', m }] }
+			{ name: 'New formation', plays: [{ name: 'New play', m, fresh: newSeed() }] }
 		]);
 		this.at[side] = { formation: list.length, play: 0 };
 		this.opened();
@@ -583,7 +582,10 @@ export class Practice {
 		const first = side === 'O' ? formation.plays[0] : null;
 		const m = first ? emptied(first.m) : ordinaryLineup(side, this.teamOf(side).mutants);
 		const count = formation.plays.length;
-		this.changeFormation((f) => ({ ...f, plays: [...f.plays, { name: 'New play', m }] }));
+		this.changeFormation((f) => ({
+			...f,
+			plays: [...f.plays, { name: 'New play', m, fresh: newSeed() }]
+		}));
 		this.at[side].play = count;
 		this.opened();
 	}
@@ -606,6 +608,7 @@ export class Practice {
 		if (!play || !formation || !this.canDuplicate) return;
 		this.remember();
 		const copy: NamedPlay = { ...play, name: play.name + ' 2' };
+		if (copy.fresh) copy.fresh = newSeed();
 		const at = this.at[side];
 		if (formation.plays.length < MOST) {
 			this.changeFormation((f) => ({ ...f, plays: f.plays.toSpliced(at.play + 1, 0, copy) }));
@@ -1022,7 +1025,34 @@ export class Practice {
 		if (this.busy) return;
 		if (this.view === 'line') return void this.run();
 		this.stop();
-		if (this.isReady('snap')) void this.run();
+		if (!this.isReady('snap')) return;
+		this.fillIn();
+		void this.run();
+	}
+
+	/** New plays that have been run. Undoing that doesn't make them new again. */
+	private filled = new Set<number>();
+	/** The first time a new play is run, whoever has no script yet gets something to do. */
+	private fillIn(): void {
+		for (const side of ['O', 'D'] as const) {
+			const at: Place | null = this.how[side] === 'pick' ? this.at[side] : this.called[side];
+			const play = at && this.formationsOf(side)[at.formation]?.plays[at.play];
+			if (!at || !play?.fresh) continue;
+			const { fresh, ...rest } = play;
+			const isNew = !this.filled.has(fresh);
+			const m = isNew ? filledIn(side, play.m) : play.m;
+			if (!same(m, play.m)) this.remember();
+			this.filled.add(fresh);
+			this.changeFormations(
+				(list) =>
+					list.map((f, i) =>
+						i === at.formation
+							? { ...f, plays: f.plays.map((p, j) => (j === at.play ? { ...rest, m } : p)) }
+							: f
+					),
+				side
+			);
+		}
 	}
 
 	private question(offense: PlayModel, defense: PlayModel): SnapQuestion {
@@ -1121,6 +1151,7 @@ export class Practice {
 		if (this.busy || this.view !== 'play') return;
 		this.stop();
 		if (!this.isReady('adjust')) return;
+		this.fillIn();
 		const called = this.side === 'O' ? this.offense : this.defense;
 		this.line = { called, now: called };
 		this.view = 'line';
@@ -1142,6 +1173,7 @@ export class Practice {
 		if (this.problem) return void (this.message = this.problem);
 		const { overloaded } = this;
 		if (overloaded) return void this.isReady('snap');
+		this.fillIn();
 		this.endTest();
 		this.view = 'test';
 		const picked = this.pickedDefense;

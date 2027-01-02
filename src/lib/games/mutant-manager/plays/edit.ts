@@ -5,6 +5,7 @@ import type { PlayerId } from '../sim/play.js';
 import {
 	fromLeft,
 	idsOf,
+	makeStep,
 	maxX,
 	round1,
 	sizeOf,
@@ -21,7 +22,7 @@ import {
 
 const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v));
 const apart = (a: Spot, b: Spot) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+export const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export const numberOf = (id: PlayerId) => +id.slice(1);
 export const half = (v: number) => Math.round(v * 2) / 2;
@@ -290,6 +291,28 @@ export function ordinaryLineup(side: Side, team: readonly Levels[]): PlayModel {
 export function emptied(m: PlayModel): PlayModel {
 	const players: PlayModel['players'] = {};
 	for (const id of idsOf(m)) players[id] = { ...structuredClone(m.players[id]), steps: [] };
+	return { ...m, players };
+}
+
+const allSteps = (steps: readonly Step[]): Step[] =>
+	steps.flatMap((s) => (s.k === 'option' ? [s, ...allSteps(s.then), ...allSteps(s.else)] : [s]));
+
+/**
+ * Something to do for everybody who has no script: block straight ahead, or rush the passer. The man who takes the snap and
+ * whoever gets a handoff are left alone, as a block would keep them from it.
+ */
+export function filledIn(side: Side, m: PlayModel): PlayModel {
+	const ids = idsOf(m);
+	const steps = ids.flatMap((id) => allSteps(m.players[id].steps));
+	const carriers = [m.ball, ...steps.map((s) => (s.k === 'handoff' && !s.fake ? s.to : null))];
+	const passes = steps.some((s) => s.k === 'pass');
+	const players = { ...m.players };
+	for (const id of ids) {
+		if (players[id].steps.length || (side === 'O' && carriers.includes(id))) continue;
+		const step: Step =
+			side === 'D' ? makeStep('rush') : { ...makeStep('block'), mode: passes ? 'guard' : 'push' };
+		players[id] = { ...players[id], steps: [step] };
+	}
 	return { ...m, players };
 }
 

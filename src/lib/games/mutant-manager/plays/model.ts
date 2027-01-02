@@ -116,6 +116,8 @@ export interface NamedPlay {
 	m: PlayModel;
 	/** How often the team calls it, next to the others in its formation. */
 	w?: number;
+	/** Made in practice and not run yet. The number tells it from others. */
+	fresh?: number;
 }
 export interface Formation {
 	name: string;
