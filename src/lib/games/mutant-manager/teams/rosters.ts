@@ -5,12 +5,13 @@ import {
 	PARTS,
 	PRICES,
 	payroll,
+	type Levels,
 	type Mutant,
 	type Part,
 	type TeamSize
 } from '../parts.js';
-import { hash, mutantNames, randomFrom } from '../random.js';
-import type { Tier } from './leagues.js';
+import { drawWeighted, hash, mutantNames, randomFrom, randomFromText } from '../random.js';
+import { capOf, type Tier } from './leagues.js';
 import { squadLevels } from './squads.js';
 import { tendenciesOf, type DefenseStyle, type OffenseStyle } from './tendencies.js';
 
@@ -109,6 +110,57 @@ const WISHES: Record<OffenseStyle | DefenseStyle, readonly Wish[]> = {
 	]
 };
 
+/** What makes each group good at its job. A lineup built around one of them wants these. */
+const STRENGTHS: Record<Exclude<Group, 'all'>, readonly Wish[]> = {
+	qb: [
+		['qb', 'arms', 6],
+		['qb', 'eyes', 3],
+		['qb', 'hips', 3],
+		['qb', 'legs', 3]
+	],
+	rb: [
+		['rb', 'hips', 5],
+		['rb', 'legs', 5],
+		['rb', 'feet', 3],
+		['rb', 'abs', 2]
+	],
+	wr: [
+		['wr', 'legs', 5],
+		['wr', 'hands', 4],
+		['wr', 'feet', 3],
+		['wr', 'hips', 3]
+	],
+	te: [
+		['te', 'abs', 4],
+		['te', 'hands', 4],
+		['te', 'legs', 4],
+		['te', 'pecs', 2]
+	],
+	ol: [
+		['ol', 'abs', 7],
+		['ol', 'pecs', 4],
+		['ol', 'legs', 2],
+		['ol', 'feet', 2]
+	]
+};
+const GROUPS = Object.keys(STRENGTHS) as (keyof typeof STRENGTHS)[];
+
+/**
+ * What a level more is worth in a game, in points, from thousands of games between lineups that cost the same. Brains
+ * don't count, since a playbook is made to fit them.
+ */
+const WORTH: Record<Exclude<Group, 'all'>, Partial<Levels>> = {
+	qb: { eyes: 0.15, arms: 0.3, pecs: 0.2, legs: 0.1, feet: 0.55 },
+	rb: { eyes: 0.2, hands: 0.1, pecs: 0.45, abs: 0.4, hips: 0.6, legs: 0.4, feet: 0.95 },
+	wr: { eyes: 0.15, hands: 0.05, pecs: 0.35, abs: 0.25, hips: 0.2, feet: 0.4 },
+	te: { eyes: 0.15, hands: 0.1, pecs: 0.3, abs: 0.4, hips: 0.05, feet: 0.45 },
+	ol: { eyes: 0.05, pecs: 0.1, abs: 0.2, hips: 0.1, legs: 0.1, feet: 0.1 }
+};
+
+/** The least a lineup may be worth at the full cap by tier, next to the practice squad, and what less money takes off. */
+const LEAST = [-7, -6, -3];
+const LESS_MONEY = 42;
+
 function groupsOf(size: TeamSize): Record<Group, number[]> {
 	const from = (start: number) => Array.from({ length: size - start }, (_, i) => start + i);
 	const te = size === 11 ? 5 : 4;
@@ -124,16 +176,20 @@ export interface RosterFor {
 	tier: Tier;
 	/** What it may cost, in millions. */
 	limit: number;
+	/** Whether it may put its money into one group at the cost of another. */
+	daring?: boolean;
 }
 
-export function teamRoster({ team, key, size, tier, limit }: RosterFor): Mutant[] {
+export function teamRoster({ team, key, size, tier, limit, daring }: RosterFor): Mutant[] {
 	const random = randomFrom(hash(key));
 	const start = squadLevels(size, tier);
-	const { offense, defense } = tendenciesOf(team);
+	const { offense, defense, talent } = tendenciesOf(team);
 	const groups = groupsOf(size);
+	const bet = daring ? betOf(team, key) : null;
 	const wishes = [
 		...offense.flatMap((style, i) => WISHES[style].map((w) => ({ w, much: i ? 0.5 : 1 }))),
-		...WISHES[defense].map((w) => ({ w, much: 1 }))
+		...WISHES[defense].map((w) => ({ w, much: 1 })),
+		...(bet ? STRENGTHS[bet.on].map((w) => ({ w, much: bet.much })) : [])
 	].map(({ w: [group, part, weight], much }) => ({
 		men: groups[group],
 		part,
@@ -152,10 +208,12 @@ export function teamRoster({ team, key, size, tier, limit }: RosterFor): Mutant[
 	};
 	// down where it isn't missed. Nobody loses Brains, so every play stays within reach
 	const cut = () => {
-		for (let tries = 0; tries < 200; tries++) {
-			const i = Math.floor(random() * size);
+		for (let tries = 0; tries < (bet ? 400 : 200); tries++) {
+			const from = bet && random() < 0.6 ? groups[bet.against] : groups.all;
+			const i = from[Math.floor(random() * from.length)];
 			const part = PARTS[1 + Math.floor(random() * 8)];
-			if (men[i][part] > 1 && !wanted(i, part) && !(i === 0 && part === 'arms')) {
+			const kept = tries < 200 && wanted(i, part);
+			if (men[i][part] > 1 && !kept && !(i === 0 && part === 'arms')) {
 				men[i][part]--;
 				return true;
 			}
@@ -165,7 +223,7 @@ export function teamRoster({ team, key, size, tier, limit }: RosterFor): Mutant[
 
 	const step = (v: number) => PRICES[v + 1] - PRICES[v];
 	const dearest = limit * (offense.includes('star') ? 0.12 : 0.075);
-	for (let n = 0; n < size * 1.6; n++) {
+	for (let n = 0; n < size * (bet ? 1.8 : 1.6); n++) {
 		const [i, part] = drawWish();
 		const v = men[i][part];
 		if (v < start[i][part] + 2 && v < MAX_LEVEL && step(v) <= dearest) men[i][part]++;
@@ -179,7 +237,56 @@ export function teamRoster({ team, key, size, tier, limit }: RosterFor): Mutant[
 			if (payroll(men) > limit) men[i][part] = v;
 		}
 	}
-	return men;
+	return daring ? shoreUp() : men;
+
+	/** Trades levels for better ones until the lineup has a chance. What the team is known for goes last. */
+	function shoreUp(): Mutant[] {
+		const worth = start.map((_, i) => WORTH[GROUPS.find((g) => groups[g].includes(i))!]);
+		const gain = (team: Mutant[], from: readonly Levels[]) =>
+			team.reduce(
+				(sum, m, i) =>
+					sum + PARTS.reduce((s, part) => s + (worth[i][part] ?? 0) * (m[part] - from[i][part]), 0),
+				0
+			);
+		const points =
+			LEAST[tier] +
+			(typeof talent === 'object' ? talent[tier] : (talent ?? 0)) -
+			LESS_MONEY * Math.max(0, 1 - limit / capOf(tier, size));
+		const least = (points * size) / 9;
+		for (let n = 0; n < 800 && gain(men, start) < least; n++) {
+			const i = Math.floor(random() * size);
+			const part = PARTS[1 + Math.floor(random() * 8)];
+			const v = men[i][part];
+			if (!worth[i][part] || v >= MAX_LEVEL || v >= start[i][part] + 2) continue;
+			const other = men.map((m) => ({ ...m }));
+			other[i][part]++;
+			for (let tries = 0; tries < 60 && payroll(other) > limit; tries++) {
+				const k = Math.floor(random() * size);
+				const less = PARTS[Math.floor(random() * 9)];
+				const lowest = less === 'brains' ? start[k].brains : 1;
+				if (other[k][less] <= lowest || (k === i && less === part)) continue;
+				if (!wanted(k, less) || random() < 0.3) other[k][less]--;
+			}
+			if (payroll(other) <= limit && gain(other, men) > 0) men.splice(0, size, ...other);
+		}
+		return men;
+	}
+}
+
+/** The group a lineup is built around, and the one that pays for it. A team looks for another every year. */
+function betOf(team: string, key: string) {
+	const random = randomFromText(key);
+	const own = tendenciesOf(team).offense.flatMap((style) => WISHES[style].map(([group]) => group));
+	// more often than not it suits how the team plays
+	const suits = (group: Group) => (own.includes(group) ? 2 : 1);
+	const [on] = drawWeighted(GROUPS, 1, suits, random);
+	const [against] = drawWeighted(
+		GROUPS.filter((g) => g !== on && g !== 'qb'),
+		1,
+		(g) => 2 / suits(g),
+		random
+	);
+	return { on, against, much: 0.6 + random() * 1.2 };
 }
 
 /** No two of a team share a last name, and there is only one Mack. */

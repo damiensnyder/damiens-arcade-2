@@ -68,7 +68,7 @@ The pages are in `src/routes/(mutant)/mutant-manager/`. They are laid out on a s
 
 - Careers, playbooks and practice teams are in IndexedDB (`storage.ts`). Settings are in localStorage.
 - A career is never changed in place. Each rule hands back a new one, and `state.svelte.ts` writes down the latest.
-- Every snap of the current season is kept as its two plays and its seed. A replay runs them again, so a change to the simulator would change old replays. Raise `ENGINE` in `sim/game.ts` with every such change: games from before then keep their score and stats but can't be watched. Rosters and playbooks of the other teams are worked out from the career's seed for the same reason: a change to `teams/` changes them in careers that already exist.
+- Every snap of the current season is kept as its two plays and its seed. A replay runs them again, so a change to the simulator would change old replays. Raise `ENGINE` in `sim/game.ts` with every such change: games from before then keep their score and stats but can't be watched. Rosters and playbooks of the other teams are worked out from the career's seed for the same reason: a change to `teams/` changes them in careers that already exist. What the player has comes from there too until it's changed, so their own playbook is made by `plainBook`, which has to go on giving what it gives now. Formations added since are marked `later` in the data, and only opponents have them.
 - A playbook that nobody has changed is saved as a reference to the game's own. An import that has the same plays as a playbook that's already here uses that one, whatever either is called, so copies don't pile up.
 
 ## Online play (not built yet)

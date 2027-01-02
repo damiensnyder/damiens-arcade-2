@@ -1,5 +1,9 @@
-// The playbook a team brings: made from the library to suit how it plays and the Brains it has. The same team, career
-// and Brains always give the same one.
+// The playbook a team brings: made from the library to suit how it plays and the Brains it has. The same team, career,
+// year and Brains always give the same one.
+//
+// Opponents draw from every formation there is, some of them turned around, lean on one or two of them, and trade one or
+// two for others each year. The player's own team doesn't: its playbook is only written down once it's changed, so it is
+// still made the way it was when opponents were plainer (`plainBook`).
 
 import {
 	playsFor,
@@ -8,7 +12,16 @@ import {
 	type StoredFormation
 } from '../data/index.js';
 import type { TeamSize } from '../parts.js';
-import { brainsFor, clearSnap, fromRaw, idsOf, type Book, type Side } from '../plays/model.js';
+import {
+	brainsFor,
+	clearSnap,
+	fromRaw,
+	idsOf,
+	mirror,
+	type Book,
+	type Formation,
+	type Side
+} from '../plays/model.js';
 import { drawWeighted, hash, randomFrom, randomFromText, shuffle, type Random } from '../random.js';
 import type { RawPlay } from '../sim/play.js';
 import type { Tier } from './leagues.js';
@@ -18,11 +31,15 @@ interface TeamPlay {
 	name: string;
 	raw: RawPlay;
 	w: number;
+	/** In points a snap, where that's known. */
+	value?: number;
 }
 interface TeamFormation {
 	name: string;
 	w: number;
 	plays: TeamPlay[];
+	/** Drawn the other way round. */
+	turned?: boolean;
 }
 interface TeamPlays {
 	O: TeamFormation[];
@@ -38,21 +55,56 @@ export interface BookFor {
 	/** Each man's. */
 	brains: readonly number[];
 }
+interface OpponentBook extends BookFor {
+	year: number;
+}
+/** Without a year, a plain one. */
+type Ask = BookFor & { year?: number };
 
-export function teamBook(ask: BookFor): Book {
+/** An opponent's. */
+export const teamBook = (ask: OpponentBook): Book => toBook(ask);
+/** The player's own, and what opponents had at first. */
+export const plainBook = (ask: BookFor): Book => toBook(ask);
+
+function toBook(ask: Ask): Book {
 	const made = ask.size === 9 ? fromLibrary(ask) : fromPlaybooks(ask);
 	const convert = (side: Side) =>
-		made[side].map((f) => ({
-			name: f.name,
-			w: f.w,
-			plays: f.plays.map((p) => ({
+		made[side].map(({ name, w, plays, turned }): Formation => {
+			const models = plays.map((p) => ({
 				name: p.name,
 				w: p.w,
 				m: side === 'O' ? clearSnap(fromRaw(side, p.raw)) : fromRaw(side, p.raw)
-			}))
-		}));
+			}));
+			if (!turned) return { name, w, plays: models };
+			return {
+				name: otherWay(name),
+				w,
+				plays: models.map((p) => ({ ...p, name: otherWay(p.name), m: mirror(p.m) }))
+			};
+		});
 	return { O: convert('O'), D: convert('D') };
 }
+
+/** "Trips right" for "Trips left". */
+const otherWay = (name: string) =>
+	name.replace(/\b(left|right)\b/gi, (word) => {
+		const other = word.toLowerCase() === 'left' ? 'right' : 'left';
+		return word[0] === word[0].toUpperCase() ? other[0].toUpperCase() + other.slice(1) : other;
+	});
+
+/** Turns about half of a team's formations around, as long as no two have the same name then. */
+function turnSome(formations: TeamFormation[], random: Random): TeamFormation[] {
+	const names = new Set(formations.map((f) => f.name));
+	return formations.map((f) => {
+		const name = otherWay(f.name);
+		if (random() < 0.5 || (name !== f.name && names.has(name))) return f;
+		names.add(name);
+		return { ...f, turned: true };
+	});
+}
+
+/** How many of its formations a team trades for others each year. */
+const tradesOf = (count: number) => (count > 4 ? 2 : count > 3 ? 1 : 0);
 
 // ---------- 9v9
 
@@ -91,17 +143,24 @@ function blend<K extends string>(
 	return { formations, kinds };
 }
 
-function fromLibrary({ team, seed, tier, brains }: BookFor): TeamPlays {
+function fromLibrary({ team, seed, tier, brains, year }: Ask): TeamPlays {
 	const t = tendenciesOf(team);
 	const library = playsFor(9).library!;
+	const plain = year === undefined;
+	const [offenses, defenses] = [library.offense, library.defense].map((side) =>
+		side.filter((f) => !plain || !f.later)
+	);
 	const random = randomFromText(`${seed}|${team}`);
+	/** So that a formation has the same plays every year. */
+	const diceFor = (name: string) => (plain ? random : randomFromText(`${seed}|${team}|${name}`));
 	/** The version of a play the team has the Brains for. */
 	const version = (p: LibraryPlay): RawPlay | null => {
 		if (p.brains.every((n, i) => n <= brains[i])) return p.raw;
 		return p.simple?.brains.every((n, i) => n <= brains[i]) ? p.simple.raw : null;
 	};
-	const quality = (p: LibraryPlay, much = 1) =>
-		Math.exp(Math.max(-0.16, Math.min(0.12, p.value[tier] ?? -0.16)) * 11 * much);
+	const worthOf = (p: LibraryPlay) =>
+		Math.max(-0.16, Math.min(0.12, (plain ? p.value : (p.now ?? p.value))[tier] ?? -0.16));
+	const quality = (p: LibraryPlay, much = 1) => Math.exp(worthOf(p) * (plain ? 11 : 6) * much);
 
 	const offense = blend(OFFENSE_STYLES, t.offense);
 	const defense = blend(DEFENSE_STYLES, [t.defense]);
@@ -141,6 +200,7 @@ function fromLibrary({ team, seed, tier, brains }: BookFor): TeamPlays {
 		halves: ((p: LibraryPlay) => boolean)[],
 		share: boolean
 	): TeamPlay[] => {
+		const random = diceFor(keyOf(f));
 		const known = f.plays.filter(version);
 		const tastes = new Map(known.map((p) => [p, taste(p)]));
 		const top = Math.max(...tastes.values(), 0);
@@ -169,7 +229,8 @@ function fromLibrary({ team, seed, tier, brains }: BookFor): TeamPlays {
 		return plays.map((p) => ({
 			name: p.name,
 			raw: version(p)!,
-			w: thousandths(weight(p) / total)
+			w: thousandths(weight(p) / total),
+			value: worthOf(p)
 		}));
 	};
 
@@ -189,16 +250,29 @@ function fromLibrary({ team, seed, tier, brains }: BookFor): TeamPlays {
 			const known = f.plays.filter(version);
 			if (!allowed(f) || !known.length) return 0;
 			const enough = Math.min(1, known.filter((p) => taste(p) > 0).length / Math.min(size, 6));
-			const liked = only ? 1 : likes[keyOf(f)] || (STRANGE.includes(keyOf(f)) ? 0.03 : 0.25);
+			const strange = STRANGE.includes(keyOf(f));
+			const liked = only
+				? 1
+				: likes[keyOf(f)] || (plain ? (strange ? 0.03 : 0.25) : strange ? 0.15 : 0.5);
 			return liked * enough * average(known, (p) => quality(p, 0.6));
 		};
 		const first = from.filter((f) => allowed(f) && f.plays.some((p) => isMust(f, p)));
 		const others = from.filter((f) => !first.includes(f));
-		const made = [...first, ...drawWeighted(others, count - first.length, appeal, random)]
+		const trades = plain ? 0 : Math.min(tradesOf(count), count - first.length);
+		const kept = [...first, ...drawWeighted(others, count - first.length - trades, appeal, random)];
+		const traded = drawWeighted(
+			others.filter((f) => !kept.includes(f)),
+			trades,
+			appeal,
+			randomFromText(`${seed}|${team}|${year}`)
+		);
+		const made = [...kept, ...traded]
 			.map((f) => ({
 				name: f.name,
 				plays: pickPlays(f, size, taste, halves, share),
-				w: (likes[keyOf(f)] || 1) * (0.7 + random() * 0.6)
+				w: plain
+					? (likes[keyOf(f)] || 1) * (0.7 + random() * 0.6)
+					: Math.sqrt(likes[keyOf(f)] || 1) * (0.4 + diceFor(`${keyOf(f)}|${year}`)() * 1.8)
 			}))
 			.filter((f) => f.plays.length);
 		const total = made.reduce((sum, f) => sum + f.w, 0);
@@ -208,15 +282,23 @@ function fromLibrary({ team, seed, tier, brains }: BookFor): TeamPlays {
 	/** One idea from many formations. */
 	const makeConcept = (fits: (p: LibraryPlay) => boolean): TeamFormation[] => {
 		const good = (p: LibraryPlay) => fits(p) && !!version(p);
-		const from = library.offense.filter((f) => !OWNED.includes(keyOf(f)) && f.plays.some(good));
+		const having = (fewest: number) =>
+			offenses.filter((f) => !OWNED.includes(keyOf(f)) && f.plays.filter(good).length >= fewest);
+		const several = plain ? [] : having(2);
+		const from = several.length > 7 ? several : having(1);
 		const count = 6 + Math.floor(random() * 3);
 		const appeal = (f: LibraryFormation) => average(f.plays.filter(good), (p) => quality(p));
 		return drawWeighted(from, count, appeal, random).map((f, _, all) => {
-			const plays = f.plays.filter(good).slice(0, 2);
+			const plays = f.plays.filter(good).slice(0, plain ? 2 : 3);
 			return {
 				name: f.name,
 				w: thousandths(1 / all.length),
-				plays: plays.map((p) => ({ name: p.name, raw: version(p)!, w: 1 / plays.length }))
+				plays: plays.map((p) => ({
+					name: p.name,
+					raw: version(p)!,
+					w: 1 / plays.length,
+					value: worthOf(p)
+				}))
 			};
 		});
 	};
@@ -224,7 +306,7 @@ function fromLibrary({ team, seed, tier, brains }: BookFor): TeamPlays {
 	const O = concept
 		? makeConcept(concept)
 		: makeSide(
-				library.offense,
+				offenses,
 				offense.formations,
 				t.formations || 4 + Math.floor(random() * 2),
 				t.plays || 9,
@@ -234,7 +316,7 @@ function fromLibrary({ team, seed, tier, brains }: BookFor): TeamPlays {
 				t.spreadsBall
 			);
 	const D = makeSide(
-		library.defense,
+		defenses,
 		defense.formations,
 		t.defenses || 3 + Math.floor(random() * 2),
 		t.defensePlays || 9,
@@ -243,10 +325,43 @@ function fromLibrary({ team, seed, tier, brains }: BookFor): TeamPlays {
 		t.onlyKind ? [] : [(p) => /run|blitz/.test(p.kind), (p) => /cover|zone|man/.test(p.kind)],
 		t.onlyDefense
 	);
-	return { O, D };
+	return { O: plain ? O : turnSome(callBetter(O, tier), random), D };
 }
 
-// ---------- 7v7 and 11v11 have no styles yet, so a team gets a set of formations picked for this career
+/** What an opponent's offense has to be worth by tier, in points a snap. Most are without any help. */
+const LEAST = [0.05, 0.035, 0.035];
+/** And how much of a formation any one play may be, so that seeing it doesn't give the play away. */
+const MOST = 0.3;
+
+/** Calls a playbook's better plays more often, as far as it takes for the team to have a chance. */
+function callBetter(formations: TeamFormation[], tier: Tier): TeamFormation[] {
+	for (let much = 0; ; much += 2) {
+		const better = formations.map((f) => {
+			const plays = sharesOf(f.plays, (p) => p.w * Math.exp(much * p.value!));
+			const worth = plays.reduce((sum, p) => sum + p.w * p.value!, 0);
+			return { ...f, plays, worth, w: f.w * Math.exp(much * worth) };
+		});
+		const total = better.reduce((sum, f) => sum + f.w, 0);
+		const worth = better.reduce((sum, f) => sum + f.w * f.worth, 0) / total;
+		if (worth < LEAST[tier] && much < 16) continue;
+		return better
+			.map(({ name, plays, w }) => ({ name, plays, w: thousandths(w / total) }))
+			.sort((a, b) => b.w - a.w);
+	}
+}
+
+/** The plays weighed another way, and none of them too much. */
+function sharesOf(plays: TeamPlay[], weight: (p: TeamPlay) => number): TeamPlay[] {
+	let shares = plays.map(weight);
+	for (let i = 0; i < 4; i++) {
+		const total = shares.reduce((sum, w) => sum + w, 0);
+		shares = shares.map((w) => Math.min(w / total, Math.max(MOST, 1 / plays.length)));
+	}
+	const total = shares.reduce((sum, w) => sum + w, 0);
+	return plays.map((p, i) => ({ ...p, w: thousandths(shares[i] / total) }));
+}
+
+// ---------- 7v7 and 11v11 have no library, so a team gets a set of formations picked for this career
 
 const needs = new WeakMap<RawPlay, number[]>();
 
@@ -259,17 +374,44 @@ function brainsOfRaw(side: Side, raw: RawPlay): number[] {
 	return need;
 }
 
-function fromPlaybooks({ team, seed, size, brains }: BookFor): TeamPlays {
-	const [main, more] = playsFor(size).books.map((b) => b.book);
+/** The formations of 9v9 that these are like, for what a team's style makes of them. */
+const LIKE: Record<string, string> = {
+	Gun: 'Spread',
+	'Spread gun': 'Spread',
+	Trips: 'Trips right',
+	Twins: 'Twins right',
+	'I formation': 'I form',
+	'Single back': 'Ace',
+	Power: 'Heavy',
+	Pistol: 'Pistol wing',
+	Convoy: 'Wide bunch',
+	'Direct snap': 'QB wide',
+	'QB out wide': 'QB wide'
+};
+
+function fromPlaybooks({ team, seed, size, brains, year }: Ask): TeamPlays {
+	const plain = year === undefined;
+	const { books, later } = playsFor(size);
+	const [main, more] = books.map((b) => b.book);
 	const random: Random = randomFromText(`${seed}|${team}`);
+	const choose = (side: Side, all: StoredFormation[], count: number): StoredFormation[] => {
+		const dice = randomFrom(hash(team + seed + side));
+		if (plain || side === 'D') return shuffle(all, dice).slice(0, count);
+		const { formations: likes } = blend(OFFENSE_STYLES, tendenciesOf(team).offense);
+		const appeal = (f: StoredFormation) => likes[LIKE[keyOf(f)] ?? keyOf(f)] ?? 0.5;
+		const kept = drawWeighted(all, count - tradesOf(count), appeal, dice);
+		const others = all.filter((f) => !kept.includes(f));
+		const thisYear = randomFromText(`${seed}|${team}|${year}`);
+		return [...kept, ...drawWeighted(others, tradesOf(count), appeal, thisYear)];
+	};
 	const pick = (side: Side, count: number): TeamFormation[] => {
 		const [a, b]: StoredFormation[][] =
 			side === 'O' ? [main.offense, more.offense] : [main.defense, more.defense];
 		const all = a.map((f, i) => ({ ...f, plays: [...f.plays, ...(b[i]?.plays ?? [])] }));
-		return shuffle(all, randomFrom(hash(team + seed + side)))
-			.slice(0, count)
+		if (!plain && later) all.push(...(side === 'O' ? later.offense : later.defense));
+		return choose(side, all, count)
 			.map((f) => {
-				const w = 0.6 + random() * 0.8;
+				const w = plain || side === 'D' ? 0.6 + random() * 0.8 : 0.4 + random() * 1.8;
 				const known = f.plays.filter((p) =>
 					brainsOfRaw(side, p.raw).every((v, i) => v <= brains[i])
 				);
@@ -278,5 +420,6 @@ function fromPlaybooks({ team, seed, size, brains }: BookFor): TeamPlays {
 			})
 			.filter((f) => f.plays.length);
 	};
-	return { O: pick('O', 5), D: pick('D', 4) };
+	const O = pick('O', plain ? 5 : 4);
+	return { O: plain ? O : turnSome(O, random), D: pick('D', 4) };
 }

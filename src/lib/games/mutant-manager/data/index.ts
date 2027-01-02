@@ -22,10 +22,14 @@ export interface LibraryPlay {
 	throws?: number;
 	/** How well it does in each tier, in points a snap. */
 	value: (number | null)[];
+	/** The same as measured again since, for opponents. The player's own playbook still comes from `value`. */
+	now?: number[];
 }
 export interface LibraryFormation {
 	key?: string;
 	name: string;
+	/** Added after careers had begun, so the player's own team doesn't draw it. */
+	later?: boolean;
 	plays: LibraryPlay[];
 }
 export interface StoredFormation {
@@ -40,6 +44,8 @@ export interface StoredBook {
 export interface Plays {
 	/** What the playbooks of 9v9 teams are made from. The others don't have one. */
 	library: { offense: LibraryFormation[]; defense: LibraryFormation[] } | null;
+	/** Formations only opponents have, where there's no library. */
+	later?: StoredBook;
 	/** The playbooks the game comes with, in the order they are offered. */
 	books: { id: string; name: string; book: StoredBook }[];
 	/** The first play of the first one, which defenses are drawn up against. */
@@ -73,9 +79,10 @@ const loaders: Record<TeamSize, () => Promise<Omit<Plays, 'opener'>>> = {
 };
 
 function small(size: TeamSize, data: unknown): Omit<Plays, 'opener'> {
-	const { main, more } = data as Record<string, StoredBook>;
+	const { main, more, later } = data as Record<string, StoredBook>;
 	return {
 		library: null,
+		later,
 		books: [
 			{ id: 'm' + size, name: `${size}v${size} playbook`, book: main },
 			{ id: 'x' + size, name: `More ${size}v${size} plays`, book: more }

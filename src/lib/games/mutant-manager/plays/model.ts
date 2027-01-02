@@ -699,11 +699,27 @@ const flipArea = (a: Area | null) => a && { ...a, x0: -a.x1, x1: -a.x0 };
 const flipOpen = (o: Open): Open => ({ ...o, l: o.r, r: o.l });
 const flipSpot = (p: Spot): Spot => [-p[0] || 0, p[1]];
 
+/** The other side of the same count: "L2" and "R2". */
+const flipCount = (at: string) =>
+	at.startsWith('L') ? 'R' + at.slice(1) : at.startsWith('R') ? 'L' + at.slice(1) : at;
+
 function mirrorStep(s: Step, size: TeamSize): Step {
 	switch (s.k) {
 		case 'move':
-		case 'route':
 			return { ...s, pts: s.pts.map(flipSpot) };
+		case 'route':
+			return {
+				...s,
+				pts: s.pts.map(flipSpot),
+				dir: s.dir === 'auto' ? s.dir : -s.dir || 0
+			};
+		case 'block':
+			return { ...s, dir: 180 - s.dir, pt: s.pt && flipSpot(s.pt), at: flipCount(s.at) };
+		case 'pass':
+			return {
+				...s,
+				reads: s.reads.map((r) => ({ ...r, region: flipArea(r.region), open: flipOpen(r.open) }))
+			};
 		case 'man': {
 			const m: ManStep = { ...s, pt: s.pt && flipSpot(s.pt) };
 			if (s.by === 'left') m.by = 'right';
@@ -727,7 +743,7 @@ function mirrorStep(s: Step, size: TeamSize): Step {
 	}
 }
 
-/** The same defense drawn the other way round. */
+/** The same play drawn the other way round. */
 export function mirror(m: PlayModel): PlayModel {
 	const size = sizeOf(m);
 	const players: Record<PlayerId, PlacedMan> = {};

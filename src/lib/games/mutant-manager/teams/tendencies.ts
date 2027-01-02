@@ -49,6 +49,8 @@ export interface Tendencies {
 	simple?: boolean;
 	/** Every defense has some of this in it. */
 	onlyKind?: string;
+	/** How many points a game better its lineup is, to make up for a way of playing that wins less. It can go by tier. */
+	talent?: number | readonly number[];
 }
 
 const TEAMS: Record<string, Tendencies> = {
@@ -56,7 +58,17 @@ const TEAMS: Record<string, Tendencies> = {
 	Moscow: {
 		offense: ['power'],
 		defense: 'run',
-		only: ['Heavy', 'I form', 'Deep line', 'Unbalanced', 'Twin backs', 'Tight toss'],
+		only: [
+			'Heavy',
+			'I form',
+			'Deep line',
+			'Unbalanced',
+			'Twin backs',
+			'Tight toss',
+			'Full house',
+			'Wing T',
+			'Offset I'
+		],
 		formations: 4,
 		kinds: { in: 4, out: 0.5, deep: 0.1 }
 	},
@@ -66,7 +78,8 @@ const TEAMS: Record<string, Tendencies> = {
 		formations: 9,
 		plays: 4,
 		defenses: 7,
-		defensePlays: 4
+		defensePlays: 4,
+		talent: 2
 	},
 	'Rio de Janeiro': { offense: ['trick'], defense: 'cover', kinds: { trick: 4, option: 1.5 } },
 	Chicago: { offense: ['power'], defense: 'run', likes: ['Heavy', 'I form', 'Deep line'] },
@@ -82,27 +95,38 @@ const TEAMS: Record<string, Tendencies> = {
 	'Kansas City': {
 		offense: ['mid'],
 		defense: 'zone',
-		kinds: { mid: 2.5, qbrun: 2.5, option: 1.5, deep: 1.5, in: 0.3 }
+		kinds: { mid: 2.5, qbrun: 2.5, option: 1.5, deep: 1.5, in: 0.3 },
+		talent: 2
 	},
 	Seattle: { offense: ['smart'], defense: 'man' },
 	Portland: {
 		offense: ['odd'],
 		defense: 'cover',
-		only: ['Unbalanced', 'Gate', 'QB wide', 'Screen', 'Twins left', 'Double double'],
+		only: [
+			'Unbalanced',
+			'Gate',
+			'QB wide',
+			'Screen',
+			'Twins left',
+			'Double double',
+			'Wide line',
+			'Tower',
+			'Nub trips'
+		],
 		formations: 5
 	},
 	Vancouver: { offense: ['screen'], defense: 'zone', kinds: { screen: 3, cross: 3, deep: 0 } },
 	Anchorage: {
 		offense: ['power'],
 		defense: 'run',
-		only: ['Heavy', 'I form', 'Deep line', 'Unbalanced', 'Pro'],
+		only: ['Heavy', 'I form', 'Deep line', 'Unbalanced', 'Pro', 'Wing T', 'Barge', 'Condensed'],
 		formations: 4,
 		kinds: { in: 4 }
 	},
 	Phoenix: { offense: ['option'], defense: 'man', kinds: { deep: 0.3, mid: 0.4 } },
 	'Salt Lake City': { offense: ['smart'], defense: 'zone', defenseKinds: { zone: 6, blitz: 0 } },
 	Denver: { offense: ['air'], defense: 'zone', kinds: { pa: 4, deep: 3 } },
-	'Las Vegas': { offense: ['trick'], defense: 'blitz', kinds: { trick: 4, deep: 3 } },
+	'Las Vegas': { offense: ['trick'], defense: 'blitz', kinds: { trick: 4, deep: 3 }, talent: 3 },
 	Honolulu: { offense: ['power'], defense: 'run', likes: ['Unbalanced', 'Heavy'] },
 	Kingston: { offense: ['speed'], defense: 'man', kinds: { out: 4, deep: 4, in: 0 } },
 	'New Orleans': { offense: ['air'], defense: 'cover', kinds: { deep: 5 } },
@@ -111,13 +135,33 @@ const TEAMS: Record<string, Tendencies> = {
 		offense: ['trick'],
 		defense: 'zone',
 		throwers: true,
-		only: ['Tricks', 'QB wide', 'Fake reverse', 'Double double', 'Screen', 'Gate', 'Option'],
+		only: [
+			'Tricks',
+			'QB wide',
+			'Fake reverse',
+			'Double double',
+			'Screen',
+			'Gate',
+			'Option',
+			'Fly',
+			'Pony'
+		],
 		formations: 5
 	},
 	Houston: {
 		offense: ['air'],
 		defense: 'man',
-		only: ['Empty', 'Spread', 'Double double', 'Trips right', 'Trips left'],
+		only: [
+			'Empty',
+			'Spread',
+			'Double double',
+			'Trips right',
+			'Trips left',
+			'Double slot',
+			'Empty bunch',
+			'Wide trips',
+			'Quads right'
+		],
 		formations: 4,
 		kinds: { in: 0, out: 0.2, qbrun: 0, option: 0 }
 	},
@@ -134,13 +178,17 @@ const TEAMS: Record<string, Tendencies> = {
 			'Option',
 			'F1 option',
 			'Tight toss',
-			'Trips left'
+			'Trips left',
+			'Ace',
+			'Pistol wing',
+			'Split gun',
+			'Wing T'
 		]
 	},
 	Santiago: {
 		offense: ['power'],
 		defense: 'cover',
-		onlyDefense: ['Drop eight', 'Zones', 'Pass it off'],
+		onlyDefense: ['Drop eight', 'Zones', 'Pass it off', 'Quarters'],
 		defenseKinds: { cover: 6 }
 	},
 	Fortaleza: { offense: ['trick'], defense: 'cover', kinds: { trick: 5 } },
@@ -164,7 +212,8 @@ const TEAMS: Record<string, Tendencies> = {
 		plays: 5,
 		defenses: 2,
 		defensePlays: 5,
-		simple: true
+		simple: true,
+		talent: 3
 	},
 	Amsterdam: { offense: ['smart'], defense: 'zone', spreadsBall: true, formations: 6 },
 	Glasgow: { offense: ['power'], defense: 'blitz', defenseKinds: { blitz: 6 } },
@@ -191,13 +240,29 @@ const TEAMS: Record<string, Tendencies> = {
 	Sydney: {
 		offense: ['option'],
 		defense: 'man',
-		only: ['Option', 'F1 option', 'I form', 'Fake reverse', 'Twin backs'],
+		only: [
+			'Option',
+			'F1 option',
+			'I form',
+			'Fake reverse',
+			'Twin backs',
+			'Flexbone',
+			'Pistol wing',
+			'Split gun'
+		],
 		formations: 4,
 		kinds: { option: 6 }
 	},
-	Osaka: { offense: ['short'], defense: 'zone', oneConcept: true },
+	Osaka: { offense: ['short'], defense: 'zone', oneConcept: true, talent: 6 },
 	Chongqing: { offense: ['smart'], defense: 'blitz', onlyKind: 'blitz' },
-	Pyongyang: { offense: ['power'], defense: 'run', only: ['The wall'], formations: 1, plays: 9 },
+	Pyongyang: {
+		offense: ['power'],
+		defense: 'run',
+		only: ['The wall'],
+		formations: 1,
+		plays: 9,
+		talent: [0, 6, 6]
+	},
 	Fiji: { offense: ['trick'], defense: 'cover', kinds: { trick: 5, out: 2 } },
 	Hanoi: {
 		offense: ['short'],
@@ -217,7 +282,7 @@ const TEAMS: Record<string, Tendencies> = {
 	Toronto: { offense: ['smart', 'screen'], defense: 'zone' },
 	Dallas: { offense: ['air', 'power'], defense: 'blitz' },
 	'São Paulo': { offense: ['smart', 'speed'], defense: 'man', formations: 6 },
-	Paris: { offense: ['short', 'trick'], defense: 'cover' },
+	Paris: { offense: ['short', 'trick'], defense: 'cover', talent: 2 },
 	Madrid: { offense: ['star', 'air'], defense: 'zone', stars: [3, 4] },
 	Berlin: { offense: ['odd', 'option'], defense: 'blitz' },
 	Rome: { offense: ['power'], defense: 'run', likes: ['Deep line', 'Heavy'] },
@@ -226,7 +291,12 @@ const TEAMS: Record<string, Tendencies> = {
 	Riyadh: { offense: ['air', 'star'], defense: 'man' },
 	Johannesburg: { offense: ['power', 'speed'], defense: 'run' },
 	Shanghai: { offense: ['air', 'smart'], defense: 'blitz' },
-	'Hong Kong': { offense: ['short', 'speed'], defense: 'man', likes: ['Bunch', 'Tight toss'] },
+	'Hong Kong': {
+		offense: ['short', 'speed'],
+		defense: 'man',
+		likes: ['Bunch', 'Tight toss'],
+		talent: 2
+	},
 	Manila: { offense: ['speed', 'trick'], defense: 'cover' },
 	Bangkok: { offense: ['screen', 'trick'], defense: 'blitz' },
 	Singapore: { offense: ['short'], defense: 'zone', kinds: { trick: 0, option: 0.2 } },
@@ -269,7 +339,7 @@ const TEAMS: Record<string, Tendencies> = {
 	Athens: { offense: ['smart', 'air'], defense: 'man' },
 	'Tel Aviv': { offense: ['short', 'star'], defense: 'blitz' },
 	Baghdad: { offense: ['speed', 'smart'], defense: 'run', likes: ['Twin backs', 'Fake reverse'] },
-	Tashkent: { offense: ['cross'], defense: 'zone', kinds: { cross: 4, mid: 2 } },
+	Tashkent: { offense: ['cross'], defense: 'zone', kinds: { cross: 4, mid: 2 }, talent: 2 },
 	Casablanca: { offense: ['air', 'star'], defense: 'man', stars: [4] },
 	Algiers: { offense: ['power', 'speed'], defense: 'blitz' },
 	Alexandria: { offense: ['air', 'smart'], defense: 'cover', formations: 6 },
@@ -319,7 +389,13 @@ export const OFFENSE_STYLES: Record<OffenseStyle, Leaning> = {
 			Unbalanced: 3,
 			'Tight toss': 2,
 			'Twin backs': 3,
-			'Deep line': 3
+			'Deep line': 3,
+			'Full house': 3.5,
+			'Wing T': 3.5,
+			'Offset I': 3,
+			Barge: 3,
+			Ace: 2,
+			Condensed: 2
 		},
 		kinds: {
 			in: 4,
@@ -345,7 +421,13 @@ export const OFFENSE_STYLES: Record<OffenseStyle, Leaning> = {
 			'Double double': 2.5,
 			'Fake reverse': 3,
 			'Trips right': 2.5,
-			'Twin backs': 1.5
+			'Twin backs': 1.5,
+			Fly: 4,
+			Flexbone: 2.5,
+			Pony: 2.5,
+			'Pistol wing': 2,
+			'Wide bunch': 2,
+			'Wide line': 2
 		},
 		kinds: {
 			out: 4,
@@ -371,7 +453,13 @@ export const OFFENSE_STYLES: Record<OffenseStyle, Leaning> = {
 			Bunch: 2,
 			'Double double': 3,
 			'Twins left': 2,
-			Pro: 1.5
+			Pro: 1.5,
+			'Double slot': 3.5,
+			'Wide trips': 3,
+			'Empty bunch': 3,
+			'Quads right': 2.5,
+			Stacks: 2.5,
+			Ace: 1.5
 		},
 		kinds: {
 			deep: 4,
@@ -396,7 +484,13 @@ export const OFFENSE_STYLES: Record<OffenseStyle, Leaning> = {
 			'Trips left': 3,
 			'Trips right': 3,
 			'Twins left': 2.5,
-			'F1 option': 1.5
+			'F1 option': 1.5,
+			Stacks: 3.5,
+			'Empty bunch': 3,
+			'Stack right': 3,
+			'Wide bunch': 2.5,
+			'Double slot': 2.5,
+			Tower: 2
 		},
 		kinds: {
 			quick: 4,
@@ -421,7 +515,12 @@ export const OFFENSE_STYLES: Record<OffenseStyle, Leaning> = {
 			Spread: 2,
 			'Trips left': 3,
 			'Fake reverse': 1.5,
-			Unbalanced: 1.5
+			Unbalanced: 1.5,
+			Tower: 3.5,
+			'Wide bunch': 3.5,
+			'Quads right': 3,
+			'Stack right': 2.5,
+			'Split gun': 2
 		},
 		kinds: {
 			screen: 4,
@@ -445,7 +544,12 @@ export const OFFENSE_STYLES: Record<OffenseStyle, Leaning> = {
 			'I form': 2.5,
 			'Twin backs': 2,
 			'Fake reverse': 2,
-			Pro: 1
+			Pro: 1,
+			Flexbone: 6,
+			'Pistol wing': 4,
+			'Split gun': 3,
+			Pony: 3,
+			'Full house': 2
 		},
 		kinds: {
 			option: 4,
@@ -470,7 +574,12 @@ export const OFFENSE_STYLES: Record<OffenseStyle, Leaning> = {
 			Gate: 2,
 			'Double double': 2.5,
 			Screen: 1.5,
-			Option: 1
+			Option: 1,
+			Fly: 3.5,
+			Pony: 2.5,
+			Tower: 2.5,
+			'Nub trips': 2,
+			'Wide line': 1.5
 		},
 		kinds: {
 			trick: 4,
@@ -495,7 +604,13 @@ export const OFFENSE_STYLES: Record<OffenseStyle, Leaning> = {
 			'Deep line': 3,
 			Screen: 3,
 			'Twins left': 3,
-			'Double double': 2
+			'Double double': 2,
+			'Wide line': 4,
+			Tower: 3.5,
+			'Quads right': 3,
+			'Nub trips': 3,
+			Barge: 2.5,
+			Condensed: 2.5
 		},
 		kinds: {
 			trick: 1.5,
@@ -521,7 +636,12 @@ export const OFFENSE_STYLES: Record<OffenseStyle, Leaning> = {
 			'I form': 1.5,
 			'Twins right': 2,
 			'Fake reverse': 1.5,
-			'F1 option': 1.5
+			'F1 option': 1.5,
+			'Pistol wing': 2,
+			'Split gun': 2,
+			Ace: 2,
+			Barge: 1.5,
+			'Wide trips': 1.5
 		},
 		kinds: {
 			deep: 1.6,
@@ -550,7 +670,14 @@ export const OFFENSE_STYLES: Record<OffenseStyle, Leaning> = {
 			'Twin backs': 1.5,
 			'Tight toss': 1.5,
 			'Twins left': 1.5,
-			Empty: 1.2
+			Empty: 1.2,
+			Ace: 2.5,
+			'Offset I': 2,
+			Condensed: 2,
+			'Split gun': 2,
+			'Stack right': 1.5,
+			'Wing T': 1.5,
+			'Nub trips': 1.5
 		},
 		kinds: {
 			in: 1,
@@ -576,7 +703,11 @@ export const OFFENSE_STYLES: Record<OffenseStyle, Leaning> = {
 			Bunch: 3,
 			Heavy: 1,
 			'Double double': 2,
-			Spread: 2
+			Spread: 2,
+			Stacks: 3,
+			'Stack right': 2.5,
+			Condensed: 2.5,
+			'Double slot': 2
 		},
 		kinds: {
 			cross: 4,
@@ -600,7 +731,11 @@ export const OFFENSE_STYLES: Record<OffenseStyle, Leaning> = {
 			Option: 2.5,
 			'Twins right': 2,
 			Pro: 2,
-			'Trips left': 2
+			'Trips left': 2,
+			'Nub trips': 2.5,
+			'Wide trips': 2,
+			'Pistol wing': 2,
+			Pony: 1.5
 		},
 		kinds: {
 			mid: 3,
@@ -626,7 +761,10 @@ export const DEFENSE_STYLES: Record<DefenseStyle, Leaning> = {
 			Stacked: 3,
 			'Crowd the line': 2,
 			'Five up front': 1.5,
-			Lopsided: 1
+			Lopsided: 1,
+			Press: 5,
+			'Wide nine': 2,
+			Quarters: 1
 		},
 		kinds: { man: 4, run: 1.2, blitz: 1, cover: 0.8, disguise: 0.8, zone: 0.3 }
 	},
@@ -637,20 +775,49 @@ export const DEFENSE_STYLES: Record<DefenseStyle, Leaning> = {
 			'Drop eight': 2,
 			'Pass it off': 1,
 			Lopsided: 1.5,
-			'Five up front': 1.5
+			'Five up front': 1.5,
+			Quarters: 5,
+			Amoeba: 1.5,
+			'Wide nine': 1.5
 		},
 		kinds: { zone: 4, cover: 1.2, run: 1, disguise: 1, blitz: 0.7, man: 0.4 }
 	},
 	cover: {
-		formations: { 'Drop eight': 6, Zones: 3, 'Pass it off': 3, Stacked: 1, 'Crowd the line': 0.8 },
+		formations: {
+			'Drop eight': 6,
+			Zones: 3,
+			'Pass it off': 3,
+			Stacked: 1,
+			'Crowd the line': 0.8,
+			Quarters: 5,
+			Press: 1.5
+		},
 		kinds: { cover: 4, zone: 1.4, disguise: 1.4, man: 1.1, run: 0.6, blitz: 0.25 }
 	},
 	blitz: {
-		formations: { 'Crowd the line': 6, Lopsided: 5, Stacked: 2, 'Five up front': 1.5, Zones: 1.2 },
+		formations: {
+			'Crowd the line': 6,
+			Lopsided: 5,
+			Stacked: 2,
+			'Five up front': 1.5,
+			Zones: 1.2,
+			Amoeba: 6,
+			'Wide nine': 3,
+			Press: 1.5
+		},
 		kinds: { blitz: 4, man: 0.9, run: 1, disguise: 1, zone: 0.6, cover: 0.3 }
 	},
 	run: {
-		formations: { 'Five up front': 6, Stacked: 4, Lopsided: 2, 'Crowd the line': 1.5, Zones: 0.8 },
+		formations: {
+			'Five up front': 6,
+			Stacked: 4,
+			Lopsided: 2,
+			'Crowd the line': 1.5,
+			Zones: 0.8,
+			'Wide nine': 3,
+			Amoeba: 1.5,
+			Press: 1.5
+		},
 		kinds: { run: 4, man: 1, blitz: 1, zone: 0.8, disguise: 0.5, cover: 0.35 }
 	}
 };

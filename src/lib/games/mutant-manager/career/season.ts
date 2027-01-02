@@ -6,7 +6,7 @@ import { LEAGUE_IDS, PLANETS, capOf, type LeagueId, type Tier, LEAGUES } from '.
 import { hash, randomFrom, shuffle } from '../random.js';
 import type { Mutant } from '../parts.js';
 import type { Book } from '../plays/model.js';
-import { teamBook } from '../teams/playbooks.js';
+import { plainBook, teamBook } from '../teams/playbooks.js';
 import { teamRoster } from '../teams/rosters.js';
 import type { Career, Fixture, PastLeague, PastSeason } from './types.js';
 
@@ -58,26 +58,45 @@ export const careerCap = (career: Career) => capOf(careerTier(career), career.si
 
 export function squadOf(career: Career, team: string): Mutant[] {
 	if (team === career.city) return career.mutants;
-	return once(career, 'squad ' + team, () => {
-		const { seed, year, size } = career;
-		const tier = tierOf(career, team);
-		const cap = capOf(tier, size);
-		if (PLANETS.includes(team))
-			return teamRoster({ team, key: team + seed, size, tier, limit: cap * 1.12 });
-		const limit = cap * (0.86 + 0.135 * career.form[team]);
-		return teamRoster({ team, key: `${team}${seed}y${year}`, size, tier, limit });
-	});
+	return once(career, 'squad ' + team, () => rosterFor(career, team, true));
+}
+
+function rosterFor(career: Career, team: string, daring: boolean): Mutant[] {
+	const { seed, year, size } = career;
+	const tier = tierOf(career, team);
+	const cap = capOf(tier, size);
+	if (PLANETS.includes(team))
+		return teamRoster({ team, key: team + seed, size, tier, limit: cap * 1.12, daring });
+	const limit = cap * (0.86 + 0.135 * career.form[team]);
+	return teamRoster({ team, key: `${team}${seed}y${year}`, size, tier, limit, daring });
 }
 
 /** The playbook a team has of its own. The player's team keeps the one it started with. */
 export function ownBook(career: Career, team: string): Book {
-	return once(career, 'book ' + team, () => {
-		const { seed, size } = career;
-		const brains =
-			team === career.city ? career.startingBrains : squadOf(career, team).map((m) => m.brains);
-		return teamBook({ team, seed, size, tier: tierOf(career, team), brains });
-	});
+	return once(career, 'book ' + team, () =>
+		team === career.city
+			? plainBook(bookFor(career, team, career.startingBrains))
+			: teamBook({
+					...bookFor(career, team, brainsOf(squadOf(career, team))),
+					year: career.year
+				})
+	);
 }
+
+/** What a team had back when careers came from the prototype, which their tapes point into. */
+export const firstBook = (career: Career, team: string): Book =>
+	team === career.city
+		? ownBook(career, team)
+		: plainBook(bookFor(career, team, brainsOf(rosterFor(career, team, false))));
+
+const brainsOf = (team: readonly Mutant[]) => team.map((m) => m.brains);
+const bookFor = (career: Career, team: string, brains: readonly number[]) => ({
+	team,
+	seed: career.seed,
+	size: career.size,
+	tier: tierOf(career, team),
+	brains
+});
 
 // ---------- schedules
 

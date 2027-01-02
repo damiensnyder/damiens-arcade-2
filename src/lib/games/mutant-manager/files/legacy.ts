@@ -9,7 +9,7 @@ import type { Pair, TapedSnap, Team } from '../sim/game.js';
 import { packTape } from '../career/games.js';
 import { rawOf } from '../match/team.js';
 import { allGames } from '../career/rules.js';
-import { ownBook } from '../career/season.js';
+import { firstBook } from '../career/season.js';
 import type { Career, NewsItem, PlayedGame } from '../career/types.js';
 import type { SavedCareer } from '../career/upgrade.js';
 import { PARTS, TEAM_SIZES, type Mutant, type Part, type TeamSize } from '../parts.js';
@@ -269,7 +269,7 @@ function gamesFrom(career: Career, S: OldCareer, routes: OldRoutes) {
 	const bookOf = (t: string) => {
 		let b = books.get(t);
 		if (!b) {
-			const own: Book = ownBook(career, t);
+			const own: Book = firstBook(career, t);
 			const list = (side: Side) =>
 				own[side].flatMap((f) => f.plays.map((p) => rawOf(side, p.m, career.size)));
 			books.set(t, (b = { O: list('O'), D: list('D') }));
