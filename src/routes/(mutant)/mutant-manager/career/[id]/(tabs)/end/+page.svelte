@@ -3,7 +3,7 @@
 	import { JOINING_BONUS } from '$lib/games/mutant-manager/career/finances.js';
 	import { calendarYear } from '$lib/games/mutant-manager/career/types.js';
 	import { capOf, inLeague, LEAGUES } from '$lib/games/mutant-manager/teams/leagues.js';
-	import { funds, money } from '$lib/games/mutant-manager/parts.js';
+	import { money } from '$lib/games/mutant-manager/parts.js';
 	import { game } from '$lib/games/mutant-manager/state.svelte.js';
 	import { teamStyle } from '$lib/games/mutant-manager/ui/colors.js';
 	import LeaderList from '$lib/games/mutant-manager/ui/parts/LeaderList.svelte';
@@ -45,12 +45,6 @@
 							? 'No invitation this year.'
 							: 'You lost in the playoffs.'
 	);
-	/** What the games after the season paid, and the prizes. */
-	const earned = $derived.by(() => {
-		const { playoffPay } = career;
-		const name = cup ? 'Playoff and Cup games' : 'Playoff games';
-		return [...(playoffPay ? [{ name, amount: playoffPay }] : []), ...(summary?.prizes ?? [])];
-	});
 	const capIn = (id: keyof typeof LEAGUES) => capOf(LEAGUES[id].tier, career.size);
 
 	// once the next season has been set up, this one is history
@@ -78,10 +72,6 @@
 
 	<div class="facts">
 		<LeaderList leaders={past.teamLeaders[career.city]} />
-		{#each earned as { name, amount } (name)}
-			<div class="leader"><span>{name}</span><b></b><em>+{money(amount)}</em></div>
-		{/each}
-		<div class="leader"><span>Funds available</span><b></b><em>{funds(career.bank)}</em></div>
 	</div>
 
 	{#if summary.invitation}
@@ -89,7 +79,7 @@
 		<div class="news">
 			<h2>{capitalize(inLeague(summary.invitation))} wants you.</h2>
 			<p>
-				The service cap there is {money(cap)}, and joining pays {money(cap * JOINING_BONUS)}.
+				The service cap is {money(cap)}. You receive a {money(cap * JOINING_BONUS)} bonus if you join.
 				{#if summary.declined.length}{summary.declined.join(' and ')} said no.{/if}
 			</p>
 		</div>
