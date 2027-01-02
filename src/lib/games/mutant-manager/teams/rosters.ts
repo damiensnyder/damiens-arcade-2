@@ -1,21 +1,34 @@
-// The mutants a team brings: the practice squad of its league, with the money moved to what the team is known for.
+// The mutants a team brings. Opponents are built to a plan they keep (`opponentRoster`). The player's own team starts from
+// the practice squad of its league, with some of the money moved to what the team is known for (`teamRoster`).
 
 import {
 	MAX_LEVEL,
 	PARTS,
 	PRICES,
+	costOf,
 	payroll,
 	type Levels,
 	type Mutant,
 	type Part,
 	type TeamSize
 } from '../parts.js';
-import { drawWeighted, hash, mutantNames, randomFrom, randomFromText } from '../random.js';
+import { hash, mutantNames, randomFrom, randomFromText } from '../random.js';
 import { capOf, type Tier } from './leagues.js';
+import { planOf } from './plans.js';
 import { squadLevels } from './squads.js';
-import { tendenciesOf, type DefenseStyle, type OffenseStyle } from './tendencies.js';
+import { talentOf, tendenciesOf, type DefenseStyle, type OffenseStyle } from './tendencies.js';
+import {
+	CARRIES,
+	HELPS,
+	SNAPS,
+	THROWS,
+	USUAL_HELPS,
+	groupsOf,
+	playersOf,
+	type Group as OneGroup
+} from './worth.js';
 
-type Group = 'qb' | 'rb' | 'wr' | 'te' | 'ol' | 'all';
+type Group = OneGroup | 'all';
 type Wish = readonly [group: Group, part: Part, weight: number];
 
 const WISHES: Record<OffenseStyle | DefenseStyle, readonly Wish[]> = {
@@ -110,64 +123,6 @@ const WISHES: Record<OffenseStyle | DefenseStyle, readonly Wish[]> = {
 	]
 };
 
-/** What makes each group good at its job. A lineup built around one of them wants these. */
-const STRENGTHS: Record<Exclude<Group, 'all'>, readonly Wish[]> = {
-	qb: [
-		['qb', 'arms', 6],
-		['qb', 'eyes', 3],
-		['qb', 'hips', 3],
-		['qb', 'legs', 3]
-	],
-	rb: [
-		['rb', 'hips', 5],
-		['rb', 'legs', 5],
-		['rb', 'feet', 3],
-		['rb', 'abs', 2]
-	],
-	wr: [
-		['wr', 'legs', 5],
-		['wr', 'hands', 4],
-		['wr', 'feet', 3],
-		['wr', 'hips', 3]
-	],
-	te: [
-		['te', 'abs', 4],
-		['te', 'hands', 4],
-		['te', 'legs', 4],
-		['te', 'pecs', 2]
-	],
-	ol: [
-		['ol', 'abs', 7],
-		['ol', 'pecs', 4],
-		['ol', 'legs', 2],
-		['ol', 'feet', 2]
-	]
-};
-const GROUPS = Object.keys(STRENGTHS) as (keyof typeof STRENGTHS)[];
-
-/**
- * What a level more is worth in a game, in points, from thousands of games between lineups that cost the same. Brains
- * don't count, since a playbook is made to fit them.
- */
-const WORTH: Record<Exclude<Group, 'all'>, Partial<Levels>> = {
-	qb: { eyes: 0.15, arms: 0.3, pecs: 0.2, legs: 0.1, feet: 0.55 },
-	rb: { eyes: 0.2, hands: 0.1, pecs: 0.45, abs: 0.4, hips: 0.6, legs: 0.4, feet: 0.95 },
-	wr: { eyes: 0.15, hands: 0.05, pecs: 0.35, abs: 0.25, hips: 0.2, feet: 0.4 },
-	te: { eyes: 0.15, hands: 0.1, pecs: 0.3, abs: 0.4, hips: 0.05, feet: 0.45 },
-	ol: { eyes: 0.05, pecs: 0.1, abs: 0.2, hips: 0.1, legs: 0.1, feet: 0.1 }
-};
-
-/** The least a lineup may be worth at the full cap by tier, next to the practice squad, and what less money takes off. */
-const LEAST = [-7, -6, -3];
-const LESS_MONEY = 42;
-
-function groupsOf(size: TeamSize): Record<Group, number[]> {
-	const from = (start: number) => Array.from({ length: size - start }, (_, i) => start + i);
-	const te = size === 11 ? 5 : 4;
-	const wr = size === 11 ? [2, 3, 4] : [2, 3];
-	return { qb: [0], rb: [1], wr, te: [te], ol: from(te + 1), all: from(0) };
-}
-
 export interface RosterFor {
 	team: string;
 	/** What the dice are thrown with. */
@@ -176,20 +131,16 @@ export interface RosterFor {
 	tier: Tier;
 	/** What it may cost, in millions. */
 	limit: number;
-	/** Whether it may put its money into one group at the cost of another. */
-	daring?: boolean;
 }
 
-export function teamRoster({ team, key, size, tier, limit, daring }: RosterFor): Mutant[] {
+export function teamRoster({ team, key, size, tier, limit }: RosterFor): Mutant[] {
 	const random = randomFrom(hash(key));
 	const start = squadLevels(size, tier);
-	const { offense, defense, talent } = tendenciesOf(team);
+	const { offense, defense } = tendenciesOf(team);
 	const groups = groupsOf(size);
-	const bet = daring ? betOf(team, key) : null;
 	const wishes = [
 		...offense.flatMap((style, i) => WISHES[style].map((w) => ({ w, much: i ? 0.5 : 1 }))),
-		...WISHES[defense].map((w) => ({ w, much: 1 })),
-		...(bet ? STRENGTHS[bet.on].map((w) => ({ w, much: bet.much })) : [])
+		...WISHES[defense].map((w) => ({ w, much: 1 }))
 	].map(({ w: [group, part, weight], much }) => ({
 		men: groups[group],
 		part,
@@ -208,12 +159,10 @@ export function teamRoster({ team, key, size, tier, limit, daring }: RosterFor):
 	};
 	// down where it isn't missed. Nobody loses Brains, so every play stays within reach
 	const cut = () => {
-		for (let tries = 0; tries < (bet ? 400 : 200); tries++) {
-			const from = bet && random() < 0.6 ? groups[bet.against] : groups.all;
-			const i = from[Math.floor(random() * from.length)];
+		for (let tries = 0; tries < 200; tries++) {
+			const i = Math.floor(random() * size);
 			const part = PARTS[1 + Math.floor(random() * 8)];
-			const kept = tries < 200 && wanted(i, part);
-			if (men[i][part] > 1 && !kept && !(i === 0 && part === 'arms')) {
+			if (men[i][part] > 1 && !wanted(i, part) && !(i === 0 && part === 'arms')) {
 				men[i][part]--;
 				return true;
 			}
@@ -223,7 +172,7 @@ export function teamRoster({ team, key, size, tier, limit, daring }: RosterFor):
 
 	const step = (v: number) => PRICES[v + 1] - PRICES[v];
 	const dearest = limit * (offense.includes('star') ? 0.12 : 0.075);
-	for (let n = 0; n < size * (bet ? 1.8 : 1.6); n++) {
+	for (let n = 0; n < size * 1.6; n++) {
 		const [i, part] = drawWish();
 		const v = men[i][part];
 		if (v < start[i][part] + 2 && v < MAX_LEVEL && step(v) <= dearest) men[i][part]++;
@@ -237,56 +186,149 @@ export function teamRoster({ team, key, size, tier, limit, daring }: RosterFor):
 			if (payroll(men) > limit) men[i][part] = v;
 		}
 	}
-	return daring ? shoreUp() : men;
-
-	/** Trades levels for better ones until the lineup has a chance. What the team is known for goes last. */
-	function shoreUp(): Mutant[] {
-		const worth = start.map((_, i) => WORTH[GROUPS.find((g) => groups[g].includes(i))!]);
-		const gain = (team: Mutant[], from: readonly Levels[]) =>
-			team.reduce(
-				(sum, m, i) =>
-					sum + PARTS.reduce((s, part) => s + (worth[i][part] ?? 0) * (m[part] - from[i][part]), 0),
-				0
-			);
-		const points =
-			LEAST[tier] +
-			(typeof talent === 'object' ? talent[tier] : (talent ?? 0)) -
-			LESS_MONEY * Math.max(0, 1 - limit / capOf(tier, size));
-		const least = (points * size) / 9;
-		for (let n = 0; n < 800 && gain(men, start) < least; n++) {
-			const i = Math.floor(random() * size);
-			const part = PARTS[1 + Math.floor(random() * 8)];
-			const v = men[i][part];
-			if (!worth[i][part] || v >= MAX_LEVEL || v >= start[i][part] + 2) continue;
-			const other = men.map((m) => ({ ...m }));
-			other[i][part]++;
-			for (let tries = 0; tries < 60 && payroll(other) > limit; tries++) {
-				const k = Math.floor(random() * size);
-				const less = PARTS[Math.floor(random() * 9)];
-				const lowest = less === 'brains' ? start[k].brains : 1;
-				if (other[k][less] <= lowest || (k === i && less === part)) continue;
-				if (!wanted(k, less) || random() < 0.3) other[k][less]--;
-			}
-			if (payroll(other) <= limit && gain(other, men) > 0) men.splice(0, size, ...other);
-		}
-		return men;
-	}
+	return men;
 }
 
-/** The group a lineup is built around, and the one that pays for it. A team looks for another every year. */
-function betOf(team: string, key: string) {
-	const random = randomFromText(key);
-	const own = tendenciesOf(team).offense.flatMap((style) => WISHES[style].map(([group]) => group));
-	// more often than not it suits how the team plays
-	const suits = (group: Group) => (own.includes(group) ? 2 : 1);
-	const [on] = drawWeighted(GROUPS, 1, suits, random);
-	const [against] = drawWeighted(
-		GROUPS.filter((g) => g !== on && g !== 'qb'),
-		1,
-		(g) => 2 / suits(g),
-		random
+// ---------- opponents
+
+/**
+ * What a lineup's ball carriers and receivers bring by tier, in points a game next to the practice squad's, when it costs
+ * the usual part of the cap.
+ */
+const USUAL = { plays: [-1.5, -1, 0.5], cost: 0.95 };
+/** The part of its money that a team doesn't find a use for. */
+const USUALLY_LEFT = 0.05;
+/** How much better one of the two may be, at the cost of the other. */
+const LEAN = 2;
+/** How carefully a team may spend, from hardly to very, and how much of that goes into who gets the ball. */
+const CARE = Array.from({ length: 12 }, (_, i) => -0.8 + i * 0.3);
+const ON_STARS = [0.1, 0.3, 0.5, 0.7, 0.9];
+/** The part of an offense that usually goes through each, the receivers together. */
+const TOUCHES: Record<OneGroup, number> = { qb: 0.07, rb: 0.33, wr: 0.48, te: 0.12, ol: 0 };
+
+export interface OpponentFor extends Omit<RosterFor, 'key'> {
+	/** The career's number, which decides the plan. */
+	seed: number;
+	/** What their names are drawn with. */
+	names: string;
+}
+
+/**
+ * Money goes to each man as the plan says, and with it he gets the parts that the plan and the team's style ask for. How
+ * carefully it's spent is set so that every team is about as good for the same money, some with
+ * the ball and others without it. With a little more or less of it a team buys a few levels more or fewer, so it stays the same team from year
+ * to year.
+ */
+export function opponentRoster({ team, seed, names, size, tier, limit }: OpponentFor): Mutant[] {
+	const start = squadLevels(size, tier);
+	const groups = groupsOf(size);
+	const groupOf = start.map((_, i) =>
+		(Object.keys(CARRIES) as OneGroup[]).find((g) => groups[g].includes(i))!
 	);
-	return { on, against, much: 0.6 + random() * 1.2 };
+	const { offense, defense } = tendenciesOf(team);
+	const plan = planOf(team, seed);
+	const random = randomFromText(`${seed}|${team}|lineup`);
+
+	const wish = start.map((_, i) =>
+		PARTS.map((part) => {
+			const asks = (list: readonly Wish[], much: number) =>
+				list.reduce(
+					(sum, [group, p, w]) => sum + (p === part && groups[group].includes(i) ? w * much : 0),
+					0
+				);
+			const style =
+				offense.reduce((sum, s, k) => sum + asks(WISHES[s], k ? 0.5 : 1), 0) +
+				asks(WISHES[defense], 1) +
+				(plan.parts[groupOf[i]]?.includes(part) ? 9 : 0);
+			return (1 + style / 2) * Math.exp((random() + random() - 1) * 1.6);
+		})
+	);
+	const shares = start.map((levels, i) => {
+		const place = groups[groupOf[i]].indexOf(i);
+		const much = plan.money[groupOf[i]] * (place ? 1 : (plan.first ?? 1));
+		return costOf(levels) * much ** 1.4 * Math.exp((random() - 0.5) * 0.9);
+	});
+	const total = shares.reduce((a, b) => a + b, 0);
+
+	/** About how much of the offense goes through each man, before anybody knows how good they are. */
+	const touches = start.map((_, i) => {
+		const star = groupOf[i] === 'te' ? 5 : i < 4 && groupOf[i] !== 'ol' ? i + 1 : 0;
+		return (groupOf[i] === 'wr' ? 0.48 / groups.wr.length : TOUCHES[groupOf[i]]) * plan.calls(star);
+	});
+	const sharesFor = (carries: readonly number[], throws: number) => {
+		const many = touches.map(
+			(t, i) => t * Math.exp(8 * (carries[i] + (isReceiver(i) ? throws : 0)))
+		);
+		const all = many.reduce((a, b) => a + b, 0);
+		return many.map((m) => m / all);
+	};
+	const isReceiver = (i: number) => groupOf[i] === 'wr' || groupOf[i] === 'te';
+
+	const spend = (money: number, care: number, onStars: number): Levels[] => {
+		const before = sharesFor(
+			start.map(() => 0),
+			0
+		);
+		const thrown = before.reduce((sum, share, i) => sum + (isReceiver(i) ? share : 0), 0);
+		const values = start.map((_, i) => {
+			const [carries, helps] = [CARRIES, HELPS].map((w) => w[groupOf[i]]);
+			return PARTS.map((part, k) => {
+				const played =
+					SNAPS[size] * ((carries[part] ?? 0) * before[i] + (i ? 0 : (THROWS[part] ?? 0) * thrown));
+				const worth = played * onStars + (helps[part] ?? 0) * (1 - onStars);
+				return wish[i][k] * (0.04 + 2 * worth) ** care;
+			});
+		});
+		const men = start.map(({ brains, arms }, i) => {
+			const man = Object.fromEntries(PARTS.map((part) => [part, 1])) as Levels;
+			return { ...man, brains, arms: i ? 1 : arms - 1 };
+		});
+		const costs = men.map(costOf);
+		/** Buys a man levels until he costs that much, or until there's nothing left to buy him. */
+		const buy = (i: number, most: number) => {
+			for (;;) {
+				let best = -1;
+				let top = 0;
+				PARTS.forEach((part, k) => {
+					const v = men[i][part];
+					if (part === 'brains' || v >= MAX_LEVEL || v >= start[i][part] + 3) return;
+					const price = PRICES[v + 1] - PRICES[v];
+					const value = values[i][k] / price;
+					if (costs[i] + price <= most && value > top) [top, best] = [value, k];
+				});
+				if (best < 0) return;
+				const v = men[i][PARTS[best]]++;
+				costs[i] += PRICES[v + 1] - PRICES[v];
+			}
+		};
+		const left = () => money - costs.reduce((a, b) => a + b, 0);
+		men.forEach((_, i) => buy(i, (money * shares[i]) / total));
+		// what a star has no use for goes to the others
+		const spare = left() - money * USUALLY_LEFT;
+		if (spare > 0) men.forEach((_, i) => buy(i, costs[i] + Math.min(spare, left())));
+		return men;
+	};
+
+	const extra = (talentOf(team, tier) + plan.talent) / 2;
+	const lean = (random() * 2 - 1) * LEAN;
+	const usual = capOf(tier, size) * USUAL.cost;
+	let way = { care: 0, onStars: 0.5, off: Infinity };
+	for (const care of CARE)
+		for (const onStars of ON_STARS) {
+			const { carries, throws, helps } = playersOf(spend(usual, care, onStars), size, tier);
+			const plays = sharesFor(carries, throws).reduce(
+				(sum, share, i) => sum + share * (carries[i] + (isReceiver(i) ? throws : 0)) * SNAPS[size],
+				0
+			);
+			const more = plays - (USUAL.plays[tier] + extra + lean);
+			const fewer = helps - (USUAL_HELPS[tier] + extra - lean);
+			// the sum of the two decides who wins
+			const off = Math.abs(more + fewer) * 2 + Math.abs(more - fewer);
+			if (off < way.off) way = { care, onStars, off };
+		}
+
+	const called = freshNames(mutantNames(randomFrom(hash(names)), size * 3));
+	return spend(limit, way.care, way.onStars).map((levels, i) => ({ name: called[i], ...levels }));
 }
 
 /** No two of a team share a last name, and there is only one Mack. */

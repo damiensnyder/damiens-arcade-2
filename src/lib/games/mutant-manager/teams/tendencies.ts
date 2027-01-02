@@ -70,7 +70,8 @@ const TEAMS: Record<string, Tendencies> = {
 			'Offset I'
 		],
 		formations: 4,
-		kinds: { in: 4, out: 0.5, deep: 0.1 }
+		kinds: { in: 4, out: 0.5, deep: 0.1 },
+		talent: 2
 	},
 	Tokyo: {
 		offense: ['smart'],
@@ -113,7 +114,8 @@ const TEAMS: Record<string, Tendencies> = {
 			'Tower',
 			'Nub trips'
 		],
-		formations: 5
+		formations: 5,
+		talent: 3
 	},
 	Vancouver: { offense: ['screen'], defense: 'zone', kinds: { screen: 3, cross: 3, deep: 0 } },
 	Anchorage: {
@@ -121,7 +123,8 @@ const TEAMS: Record<string, Tendencies> = {
 		defense: 'run',
 		only: ['Heavy', 'I form', 'Deep line', 'Unbalanced', 'Pro', 'Wing T', 'Barge', 'Condensed'],
 		formations: 4,
-		kinds: { in: 4 }
+		kinds: { in: 4 },
+		talent: -2
 	},
 	Phoenix: { offense: ['option'], defense: 'man', kinds: { deep: 0.3, mid: 0.4 } },
 	'Salt Lake City': { offense: ['smart'], defense: 'zone', defenseKinds: { zone: 6, blitz: 0 } },
@@ -213,7 +216,7 @@ const TEAMS: Record<string, Tendencies> = {
 		defenses: 2,
 		defensePlays: 5,
 		simple: true,
-		talent: 3
+		talent: 5
 	},
 	Amsterdam: { offense: ['smart'], defense: 'zone', spreadsBall: true, formations: 6 },
 	Glasgow: { offense: ['power'], defense: 'blitz', defenseKinds: { blitz: 6 } },
@@ -233,7 +236,13 @@ const TEAMS: Record<string, Tendencies> = {
 		formations: 3,
 		plays: 9
 	},
-	Kinshasa: { offense: ['power'], defense: 'run', stars: [2], kinds: { in: 4, out: 2 } },
+	Kinshasa: {
+		offense: ['power'],
+		defense: 'run',
+		stars: [2],
+		kinds: { in: 4, out: 2 },
+		talent: -3
+	},
 	Beijing: { offense: ['power'], defense: 'zone', kinds: { in: 4, trick: 0, deep: 0.3 } },
 	Seoul: { offense: ['short'], defense: 'man', kinds: { quick: 4 } },
 	Karachi: { offense: ['air'], defense: 'blitz', kinds: { deep: 4 } },
@@ -272,13 +281,13 @@ const TEAMS: Record<string, Tendencies> = {
 	},
 	Bangalore: { offense: ['smart'], defense: 'zone', formations: 9, plays: 9 },
 	Auckland: { offense: ['power'], defense: 'run', kinds: { in: 4 } },
-	'Mexico City': { offense: ['speed', 'screen'], defense: 'zone' },
+	'Mexico City': { offense: ['speed', 'screen'], defense: 'zone', talent: 2 },
 	London: { offense: ['smart', 'air'], defense: 'zone' },
 	Cairo: { offense: ['power', 'star'], defense: 'run' },
 	Delhi: { offense: ['short', 'trick'], defense: 'blitz', kinds: { cross: 2 } },
 	Jakarta: { offense: ['screen', 'speed'], defense: 'cover', kinds: { mid: 1.6 } },
 	'Los Angeles': { offense: ['air', 'star'], defense: 'cover' },
-	Boston: { offense: ['short', 'smart'], defense: 'zone' },
+	Boston: { offense: ['short', 'smart'], defense: 'zone', talent: -2 },
 	Toronto: { offense: ['smart', 'screen'], defense: 'zone' },
 	Dallas: { offense: ['air', 'power'], defense: 'blitz' },
 	'São Paulo': { offense: ['smart', 'speed'], defense: 'man', formations: 6 },
@@ -313,32 +322,38 @@ const TEAMS: Record<string, Tendencies> = {
 	Washington: { offense: ['smart', 'power'], defense: 'man', formations: 6 },
 	Charlotte: { offense: ['speed', 'short'], defense: 'zone' },
 	Nashville: { offense: ['power', 'screen'], defense: 'run', formations: 3 },
-	Miami: { offense: ['speed', 'air'], defense: 'man' },
+	Miami: { offense: ['speed', 'air'], defense: 'man', talent: -3 },
 	Guadalajara: { offense: ['short', 'star'], defense: 'man', stars: [3, 4, 2] },
-	Havana: { offense: ['trick', 'screen'], defense: 'zone' },
+	Havana: { offense: ['trick', 'screen'], defense: 'zone', talent: -2 },
 	Lima: { offense: ['smart', 'short'], defense: 'cover' },
 	Caracas: { offense: ['air', 'trick'], defense: 'blitz' },
 	Brasília: {
 		offense: ['odd', 'smart'],
 		defense: 'zone',
-		likes: ['Double double', 'Unbalanced', 'Gate']
+		likes: ['Double double', 'Unbalanced', 'Gate'],
+		talent: 2
 	},
 	Guatemala: { offense: ['speed', 'power'], defense: 'run' },
 	'Panama City': { offense: ['option', 'short'], defense: 'zone' },
 	'Costa Rica': { offense: ['screen', 'short'], defense: 'cover' },
-	Manchester: { offense: ['power', 'short'], defense: 'blitz' },
+	Manchester: { offense: ['power', 'short'], defense: 'blitz', talent: 2 },
 	Dublin: { offense: ['trick', 'option'], defense: 'blitz' },
-	Lisbon: { offense: ['air', 'short'], defense: 'cover' },
+	Lisbon: { offense: ['air', 'short'], defense: 'cover', talent: -2 },
 	Vienna: { offense: ['smart', 'short'], defense: 'zone', kinds: { cross: 1.8, mid: 1.8 } },
 	Prague: { offense: ['odd', 'trick'], defense: 'cover' },
 	Warsaw: { offense: ['power', 'smart'], defense: 'run' },
-	Kyiv: { offense: ['option', 'speed'], defense: 'blitz' },
-	Stockholm: { offense: ['short', 'air'], defense: 'zone', formations: 3 },
+	Kyiv: { offense: ['option', 'speed'], defense: 'blitz', talent: -2 },
+	Stockholm: { offense: ['short', 'air'], defense: 'zone', formations: 3, talent: 2 },
 	Copenhagen: { offense: ['screen', 'smart'], defense: 'zone' },
 	'St. Petersburg': { offense: ['smart', 'trick'], defense: 'cover' },
 	Athens: { offense: ['smart', 'air'], defense: 'man' },
 	'Tel Aviv': { offense: ['short', 'star'], defense: 'blitz' },
-	Baghdad: { offense: ['speed', 'smart'], defense: 'run', likes: ['Twin backs', 'Fake reverse'] },
+	Baghdad: {
+		offense: ['speed', 'smart'],
+		defense: 'run',
+		likes: ['Twin backs', 'Fake reverse'],
+		talent: -2
+	},
 	Tashkent: { offense: ['cross'], defense: 'zone', kinds: { cross: 4, mid: 2 }, talent: 2 },
 	Casablanca: { offense: ['air', 'star'], defense: 'man', stars: [4] },
 	Algiers: { offense: ['power', 'speed'], defense: 'blitz' },
@@ -352,7 +367,7 @@ const TEAMS: Record<string, Tendencies> = {
 	Wuhan: { offense: ['option', 'cross'], defense: 'zone' },
 	Chennai: { offense: ['short', 'power'], defense: 'zone', formations: 3 },
 	Kolkata: { offense: ['trick', 'smart'], defense: 'man' },
-	Dhaka: { offense: ['speed', 'screen'], defense: 'blitz', likes: ['Bunch', 'Screen'] },
+	Dhaka: { offense: ['speed', 'screen'], defense: 'blitz', likes: ['Bunch', 'Screen'], talent: -2 },
 	Kathmandu: { offense: ['power', 'odd'], defense: 'run', likes: ['Deep line', 'Unbalanced'] },
 	'Ho Chi Minh City': { offense: ['speed', 'trick'], defense: 'blitz' },
 	'Kuala Lumpur': {
@@ -374,6 +389,12 @@ const TEAMS: Record<string, Tendencies> = {
 
 export function tendenciesOf(team: string): Tendencies {
 	return TEAMS[team];
+}
+
+/** How many points a game better than most its lineup and its play calling have to be in a tier. */
+export function talentOf(team: string, tier: number): number {
+	const { talent = 0 } = tendenciesOf(team);
+	return typeof talent === 'number' ? talent : talent[tier];
 }
 
 type Leaning = { formations: Record<string, number>; kinds: Record<string, number> };

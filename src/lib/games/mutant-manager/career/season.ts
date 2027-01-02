@@ -7,7 +7,7 @@ import { hash, randomFrom, shuffle } from '../random.js';
 import type { Mutant } from '../parts.js';
 import type { Book } from '../plays/model.js';
 import { plainBook, teamBook } from '../teams/playbooks.js';
-import { teamRoster } from '../teams/rosters.js';
+import { opponentRoster, teamRoster } from '../teams/rosters.js';
 import type { Career, Fixture, PastLeague, PastSeason } from './types.js';
 
 export interface Season {
@@ -58,18 +58,22 @@ export const careerCap = (career: Career) => capOf(careerTier(career), career.si
 
 export function squadOf(career: Career, team: string): Mutant[] {
 	if (team === career.city) return career.mutants;
-	return once(career, 'squad ' + team, () => rosterFor(career, team, true));
+	return once(career, 'squad ' + team, () => {
+		const { seed, size } = career;
+		const ask = { team, size, tier: tierOf(career, team), limit: budgetOf(career, team) };
+		return opponentRoster({ ...ask, seed, names: rosterKey(career, team) });
+	});
 }
 
-function rosterFor(career: Career, team: string, daring: boolean): Mutant[] {
-	const { seed, year, size } = career;
-	const tier = tierOf(career, team);
-	const cap = capOf(tier, size);
-	if (PLANETS.includes(team))
-		return teamRoster({ team, key: team + seed, size, tier, limit: cap * 1.12, daring });
-	const limit = cap * (0.86 + 0.135 * career.form[team]);
-	return teamRoster({ team, key: `${team}${seed}y${year}`, size, tier, limit, daring });
+const isPlanet = (team: string) => PLANETS.includes(team);
+
+function budgetOf(career: Career, team: string): number {
+	const cap = capOf(tierOf(career, team), career.size);
+	return cap * (isPlanet(team) ? 1.12 : 0.86 + 0.135 * career.form[team]);
 }
+
+const rosterKey = ({ seed, keptFrom }: Career, team: string) =>
+	team + seed + (isPlanet(team) ? '' : `y${keptFrom}`);
 
 /** The playbook a team has of its own. The player's team keeps the one it started with. */
 export function ownBook(career: Career, team: string): Book {
@@ -78,7 +82,8 @@ export function ownBook(career: Career, team: string): Book {
 			? plainBook(bookFor(career, team, career.startingBrains))
 			: teamBook({
 					...bookFor(career, team, brainsOf(squadOf(career, team))),
-					year: career.year
+					year: career.year,
+					men: squadOf(career, team)
 				})
 	);
 }
@@ -87,7 +92,13 @@ export function ownBook(career: Career, team: string): Book {
 export const firstBook = (career: Career, team: string): Book =>
 	team === career.city
 		? ownBook(career, team)
-		: plainBook(bookFor(career, team, brainsOf(rosterFor(career, team, false))));
+		: plainBook(bookFor(career, team, brainsOf(firstSquad(career, team))));
+
+function firstSquad(career: Career, team: string): Mutant[] {
+	const { size } = career;
+	const ask = { team, size, tier: tierOf(career, team), limit: budgetOf(career, team) };
+	return teamRoster({ ...ask, key: rosterKey(career, team) });
+}
 
 const brainsOf = (team: readonly Mutant[]) => team.map((m) => m.brains);
 const bookFor = (career: Career, team: string, brains: readonly number[]) => ({

@@ -197,6 +197,7 @@ export async function convertOldCareer(file: unknown): Promise<SavedCareer> {
 		evenFrom: S.yr + 1,
 		threesFrom: S.yr + 1,
 		reachFrom: S.yr + 1,
+		keptFrom: S.yr,
 		recent: '',
 		playoffPay: 0
 	};

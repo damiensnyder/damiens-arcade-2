@@ -35,7 +35,13 @@ export interface LibraryFormation {
 export interface StoredFormation {
 	key?: string;
 	name: string;
-	plays: { name: string; raw: RawPlay }[];
+	plays: StoredPlay[];
+}
+export interface StoredPlay {
+	name: string;
+	raw: RawPlay;
+	/** How well it does in each tier, in points a snap. */
+	now?: number[];
 }
 export interface StoredBook {
 	offense: StoredFormation[];

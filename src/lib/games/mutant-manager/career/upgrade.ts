@@ -5,12 +5,23 @@ import { withResult } from './finances.js';
 import { cupSchedule, fromPast, orderForPlayer, scheduleOf, seasonOf } from './season.js';
 import type { Career } from './types.js';
 
-type Added = 'evenFrom' | 'threesFrom' | 'reachFrom' | 'recent' | 'playoffPay';
+type Added = 'evenFrom' | 'threesFrom' | 'reachFrom' | 'keptFrom' | 'recent' | 'playoffPay';
 export type SavedCareer = Omit<Career, Added> & Partial<Pick<Career, Added>>;
 
 /** Adds what a career didn't have yet when it was saved. Its money stays as it was. */
 export function upgradeCareer(saved: SavedCareer): Career {
-	const { evenFrom, threesFrom, reachFrom, recent, playoffPay, phase, week, games, year } = saved;
+	const {
+		evenFrom,
+		threesFrom,
+		reachFrom,
+		keptFrom,
+		recent,
+		playoffPay,
+		phase,
+		week,
+		games,
+		year
+	} = saved;
 	const begun =
 		phase !== 'new' && (phase !== 'season' || week > 0 || Object.keys(games).length > 0);
 	/** Whatever isn't written down was another way until now. A season goes on as it began. */
@@ -20,6 +31,7 @@ export function upgradeCareer(saved: SavedCareer): Career {
 		evenFrom: evenFrom ?? next,
 		threesFrom: threesFrom ?? next,
 		reachFrom: reachFrom ?? next,
+		keptFrom: keptFrom ?? year,
 		recent: recent ?? '',
 		playoffPay: playoffPay ?? 0
 	};

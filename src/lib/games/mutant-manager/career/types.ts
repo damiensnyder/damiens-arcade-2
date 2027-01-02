@@ -126,6 +126,8 @@ export interface Career {
 	threesFrom: number;
 	/** And the first in which those leagues go by the mercy rule as it is now. */
 	reachFrom: number;
+	/** The year whose mutants the other teams still have. Before, they had new ones every year. */
+	keptFrom: number;
 	/** The league's teams in the order the schedule is made from. */
 	order: string[];
 	/** This season's games: "week-number", "p<round>-number" in the playoffs, "c<round>" in the cup. */
