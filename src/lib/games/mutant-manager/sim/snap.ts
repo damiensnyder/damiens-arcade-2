@@ -15,7 +15,7 @@ import { turnOver } from './returns.js';
 import { DEEPEST, keepSides, spaceOut } from './spots.js';
 import { Player, Snap, type Picture, type Vec } from './state.js';
 import { hasBallWorkLeft } from './steps.js';
-import { tackle } from './tackling.js';
+import { scores, tackle } from './tackling.js';
 
 export interface SnapSetup {
 	size: TeamSize;
@@ -274,7 +274,7 @@ function atTheLines(s: Snap): boolean {
 	if (!h) return false;
 	const at = { x: round(h.x, 1), y: round(h.y, 1) };
 	const inside = h.x >= 0 && h.x <= s.width;
-	if (inside && h.y >= 0) {
+	if (inside && scores(h)) {
 		s.log({ type: 'touchdown', by: h.index });
 		return s.finish('td', h);
 	}

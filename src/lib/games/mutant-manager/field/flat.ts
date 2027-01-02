@@ -255,6 +255,8 @@ export class FlatField implements Renderer {
 		oval(0.07, 0.13 + hop * 0.3, wide + 0.12, deep + 0.3, '#0d1f0a4d');
 		c.translate(0, -hop * 0.35);
 		c.rotate(facing);
+		// down, he lies with the ball where he was tackled
+		c.translate(0, 0.5 * down);
 
 		// legs: both under him standing still, one ahead and one behind when he runs
 		const leg = 0.15 * (1 + more(levels.legs) * 1.6);

@@ -60,6 +60,8 @@ const HIDES = ['#97d47c', '#86cb7c', '#a9d97a', '#7fc588', '#92d18c', '#a0cf6e']
 /** Degrees from straight down. */
 const TILT = (28.5 * Math.PI) / 180;
 const VIEW = 26;
+/** From his feet to the ball in his arm, lying down. */
+const FALL = 1.35;
 /** Yards beside the sidelines, at the line of scrimmage. */
 const MARGIN = 2.3;
 type Triple = [number, number, number];
@@ -361,8 +363,14 @@ export class SolidField implements Renderer {
 		root.position.set(m.x, bounce * 1.3, -m.y);
 		root.rotation.set(0, -m.facing, 0);
 		if (down) {
-			root.rotateX(-1.42 * down * (m.index % 3 ? 1 : -1));
+			// the man with the ball always falls the way he's going
+			const way = hasBall || m.index % 3 ? 1 : -1;
+			root.rotateX(-1.42 * down * way);
 			root.position.y += 0.28 * MAN_SCALE * down;
+			// his feet go out from under him, so that he comes down where he was tackled and not a man's length past it
+			const back = way * FALL * down;
+			root.position.x -= Math.sin(m.facing) * back;
+			root.position.z += Math.cos(m.facing) * back;
 		}
 		torso.rotation.set(-(0.08 + run * 0.34 + grip * 0.42 + S * 0.45) * up, sin * 0.16 * run, 0);
 		torso.position.y = 0.92 - (S * 0.12 + grip * 0.1);
@@ -401,9 +409,12 @@ export class SolidField implements Renderer {
 				z = -0.35;
 			}
 			if (down) {
-				x = 2.2;
-				elbow = 0.5;
-				z = 0.6;
+				// the ball is out beside his shoulder, where it can be seen
+				const holds = hasBall && side < 0;
+				const k = Math.min(1, down * 2);
+				x = lerp(x, holds ? 0.3 : 2.2, k);
+				elbow = lerp(elbow, holds ? 0.2 : 0.5, k);
+				z = lerp(z, holds ? 1.2 : 0.6, k);
 			}
 			upper.rotation.set(x, 0, -side * z);
 			lower.rotation.x = elbow;
@@ -480,6 +491,7 @@ export class SolidField implements Renderer {
 			const { lower } = this.bodies[scene.men.indexOf(holder)].rightArm;
 			this.ball.position.set(-0.05, -0.32, -0.14);
 			lower.localToWorld(this.ball.position).addScaledVector(toCamera, 0.25);
+			this.ball.position.y = Math.max(0.3, this.ball.position.y);
 			if (holder.celebrating) this.ball.position.x += 0.55;
 			this.ball.rotation.set(0.3, 0.5 - holder.facing, 0);
 		} else if (ball) {

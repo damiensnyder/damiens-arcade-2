@@ -358,8 +358,16 @@ export const FIGHT = {
 	perPecs: 0.3,
 	perDefenderAbs: 0.1,
 	max: 4,
-	speed: 0.55
+	speed: 0.55,
+	/** More with only one man on him, and not in front of him: he falls forward, and faster. */
+	fall: 1.8,
+	fallSpeed: 0.35,
+	/** From where a tackler is beside him to where he's in front of him. */
+	fallCosFull: 0.4,
+	fallCosNone: 0.6
 };
+/** The ball is this far ahead of a runner, so he scores with it before he is over the line himself. */
+export const BALL_AHEAD = 0.6;
 export const FUMBLE = 0.012;
 export const FUMBLE_PER_PECS = 0.005;
 export const FUMBLE_PER_HANDS = 0.005;
