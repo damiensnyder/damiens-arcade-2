@@ -25,8 +25,11 @@ export type Team = typeof HOME | typeof AWAY;
 /** The home team's first. */
 export type Pair<T> = [home: T, away: T];
 
-/** Goes up whenever the same seed gives another snap than before. Games on tape from an earlier one can't be shown again. */
-export const ENGINE = 13;
+/**
+ * Goes up whenever the same seed gives another snap than before. Games on tape from any other one can't be shown again.
+ * 13 was tried and taken back, so the next one is 14.
+ */
+export const ENGINE = 12;
 
 export const START = 30;
 export const DRIVES = 9;
