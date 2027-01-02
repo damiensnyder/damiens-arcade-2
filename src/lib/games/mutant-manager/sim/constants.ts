@@ -305,6 +305,10 @@ export const DOWNHILL_STEP = 0.5;
 export const ANTICIPATE = 0.12;
 export const ANTICIPATE_PER_EYES = 0.04;
 export const ANTICIPATE_SIDEWAYS = 0.8;
+/** A man covering a back who hasn't left the backfield: how far outside of him he stays if that is where he is, and how
+ *  far ahead of a back moving sideways he looks, in seconds. */
+export const BACK_OUTSIDE = 3;
+export const BACK_LEAD = 0.5;
 export const PURSUIT_LEAD = 1;
 export const PURSUIT_LEAD_YARDS = 8;
 

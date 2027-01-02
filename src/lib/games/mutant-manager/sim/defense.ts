@@ -129,8 +129,8 @@ function zoneMan(s: Snap, d: Player, box: Box, hold: boolean, seen: Picture): nu
 	return best;
 }
 
-/** Stays across from a man, coming up no closer than somebody in between lets him. */
-function mirror(s: Snap, d: Player, i: number, seen: Picture): Vec {
+/** Stays across from a man, or `aside` yards to his side, coming up no closer than somebody in between lets him. */
+function mirror(s: Snap, d: Player, i: number, seen: Picture, aside = 0): Vec {
 	const [x, y, vx] = guess(seen, i, d);
 	const [ux, uy, gap] = unit(x - d.x, y - d.y);
 	let blocked = false;
@@ -141,7 +141,16 @@ function mirror(s: Snap, d: Player, i: number, seen: Picture): Vec {
 		const along = rx * ux + ry * uy;
 		blocked = 0 < along && along < Math.min(gap, 3) && Math.abs(rx * uy - ry * ux) < 1;
 	}
-	return track(s, d, x, blocked ? d.y : d.y + clamp(y - d.y, -1.5, 1.5), vx, 0);
+	return track(s, d, x + aside, blocked ? d.y : d.y + clamp(y - d.y, -1.5, 1.5), vx, 0);
+}
+
+/** How far to the side of a back in the backfield his man waits. One who is outside of him already stays there, and
+ *  doesn't come in over him, where the back could run around him. */
+function besideBack(s: Snap, d: Player, i: number, seen: Picture): number {
+	const [x, , vx] = guess(seen, i, d);
+	const off = d.x - x;
+	const outside = (x - s.ballX) * Math.sign(off) > -1.5;
+	return (outside ? clamp(off, -C.BACK_OUTSIDE, C.BACK_OUTSIDE) : 0) + vx * C.BACK_LEAD;
 }
 
 // --- steps
@@ -188,7 +197,9 @@ function act(s: Snap, d: Player, step: Step, seen: Picture): Vec | null {
 				!s.handedOff &&
 				seen.offense[i * 4 + 1] < s.los - 2 &&
 				seen.offense[i * 4 + 3] < 2;
-			return hangsBack ? mirror(s, d, i, seen) : cover(s, d, i, step.leverage, step.depth, seen);
+			return hangsBack
+				? mirror(s, d, i, seen, besideBack(s, d, i, seen))
+				: cover(s, d, i, step.leverage, step.depth, seen);
 		}
 		case 'spy':
 			return mirror(s, d, assignedTo(s, step, seen), seen);
