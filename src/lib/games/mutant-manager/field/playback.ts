@@ -11,6 +11,8 @@ const TURN_AFTER = 0.7;
 const TURN_TAKES = 1.3;
 /** How long a scorer runs on. */
 const RUN_OUT = 0.7;
+/** How long before he's down a runner starts to fall. */
+const FALLS = 0.3;
 /** A block that has come this far apart is over. */
 const APART = 1.9;
 
@@ -116,6 +118,8 @@ export class Playback {
 		const lying = new Map<FieldMan, number>();
 		this.target = null;
 		const fumbles = result.events.filter((e) => e.type === 'fumble');
+		const end = result.events.at(-1);
+		const tackled = end?.type === 'tackle' ? end : null;
 		for (const e of result.events) {
 			if (e.t > time + 1e-6) break;
 			switch (e.type) {
@@ -130,6 +134,8 @@ export class Playback {
 					break;
 				case 'fight':
 					for (const by of e.by) hold(men[by], men[e.carrier]);
+					// he is on his way down before he's there
+					if (tackled?.carrier === e.carrier && time > tackled.t - FALLS) lying.set(men[e.carrier], 1);
 					break;
 				case 'shed':
 				case 'slip':

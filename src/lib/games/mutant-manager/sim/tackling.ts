@@ -36,6 +36,9 @@ export function knockLoose(s: Snap, r: Player, tacklers: Player[]): boolean {
 	return s.finish('incomplete', null);
 }
 
+/** He has the ball over the goal line. */
+export const scores = (h: Player) => h.y >= (h.vy > 1 ? -C.BALL_AHEAD : 0);
+
 /** Defenders who can get hold of him. */
 function withinReach(s: Snap, h: Player): Player[] {
 	const behindLine = h.y < s.los;
@@ -61,17 +64,14 @@ function withinReach(s: Snap, h: Player): Player[] {
 	});
 }
 
-/** A tackler who isn't in front of him misses more. */
-function sideMiss(h: Player, d: Player): number {
+/** From 0 for a tackler in front of a runner to 1 for one beside or behind him. `none` and `full` are where that is. */
+function fromSide(h: Player, d: Player, none: number, full: number): number {
 	const speed = hypot(h.vx, h.vy);
 	if (speed < 1) return 0;
 	const dx = d.x - h.x;
 	const dy = d.y - h.y;
 	const facing = (dx * h.vx + dy * h.vy) / (Math.max(1e-6, hypot(dx, dy)) * speed);
-	return (
-		C.MISS_FROM_SIDE *
-		clamp((C.MISS_SIDE_COS_NONE - facing) / (C.MISS_SIDE_COS_NONE - C.MISS_SIDE_COS_FULL), 0, 1)
-	);
+	return clamp((none - facing) / (none - full), 0, 1);
 }
 
 /** He goes down, and the play is over unless that gets the ball out. */
@@ -110,7 +110,7 @@ export function tackle(s: Snap): boolean {
 		);
 	}
 	if (!touching.length) return false;
-	if (h.y >= 0 && h.x >= 0 && h.x <= s.width) {
+	if (scores(h) && h.x >= 0 && h.x <= s.width) {
 		s.log({ type: 'touchdown', by: h.index });
 		return s.finish('td', h);
 	}
@@ -123,7 +123,11 @@ export function tackle(s: Snap): boolean {
 	const running = !isLooking(s, h) && s.t - s.caughtAt > C.MISS_AFTER_CATCH;
 	const escaped = ready.every((d) => {
 		let miss = C.MISS_TACKLE + C.MISS_PER_HIPS * (h.hips - 3) - C.MISS_PER_PECS * (d.pecs - 3);
-		if (running) miss += C.MISS_RUN + sideMiss(h, d);
+		// one who isn't in front of him misses more
+		if (running)
+			miss +=
+				C.MISS_RUN +
+				C.MISS_FROM_SIDE * fromSide(h, d, C.MISS_SIDE_COS_NONE, C.MISS_SIDE_COS_FULL);
 		if (s.engagements.has(d.index)) miss += C.MISS_ARM_TACKLE;
 		return (
 			s.rng.random() >= 1 - clamp(miss, C.MISS_MIN, C.MISS_MAX) * (ready.length > 1 ? C.GANG : 1)
@@ -137,19 +141,24 @@ export function tackle(s: Snap): boolean {
 		s.log({ type: 'broken_tackle', carrier: h.index, by: indexes(ready) });
 		return false;
 	}
-	if (running && h.vy > 0 && !(h.y < s.los && ((h.passer && !s.thrown) || h === s.snapTaker))) {
+	const F = C.FIGHT;
+	const falls =
+		ready.length === 1 && !isLooking(s, h)
+			? fromSide(h, ready[0], F.fallCosNone, F.fallCosFull)
+			: 0;
+	if ((running || falls) && h.vy > 0 && !(h.y < s.los && ((h.passer && !s.thrown) || h === s.snapTaker))) {
 		// he fights on, less far with more men on him
-		const F = C.FIGHT;
 		const held = Math.max(
 			...ready.map((d) => F.perPecs * (d.pecs - 3) + F.perDefenderAbs * (d.abs - 3))
 		);
 		const yards =
-			(clamp(F.yards + F.perHips * (h.hips - 3) + F.perAbs * (h.abs - 3) - held, 0, F.max) *
+			((clamp(F.yards + F.perHips * (h.hips - 3) + F.perAbs * (h.abs - 3) - held, 0, F.max) +
+				F.fall * falls) *
 				Math.min(1, h.vy / h.top)) /
 			ready.length;
 		if (yards >= 0.2 - 1e-9) {
 			const [ux, uy] = unit(0.5 * h.vx, h.vy);
-			const speed = Math.max(1.5, F.speed * hypot(h.vx, h.vy));
+			const speed = Math.max(1.5, (F.speed + F.fallSpeed * falls) * hypot(h.vx, h.vy));
 			s.fight = { by: ready, vx: ux * speed, vy: uy * speed, endsAt: s.t + yards / speed };
 			s.log({ type: 'fight', carrier: h.index, by: indexes(ready) });
 			return false;
