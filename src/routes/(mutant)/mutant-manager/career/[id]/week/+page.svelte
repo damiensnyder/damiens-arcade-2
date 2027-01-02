@@ -5,7 +5,10 @@
 	import { placeOf, squadOf } from '$lib/games/mutant-manager/career/season.js';
 	import { teamLeaders } from '$lib/games/mutant-manager/career/stats.js';
 	import { sideName } from '$lib/games/mutant-manager/data/index.js';
+	import { prepareField } from '$lib/games/mutant-manager/field/ready.js';
+	import { gameLook } from '$lib/games/mutant-manager/match/look.js';
 	import { PARTS, PART_NAMES } from '$lib/games/mutant-manager/parts.js';
+	import { AWAY, HOME } from '$lib/games/mutant-manager/sim/game.js';
 	import { game } from '$lib/games/mutant-manager/state.svelte.js';
 	import Figure from '$lib/games/mutant-manager/ui/Figure.svelte';
 	import {
@@ -49,6 +52,13 @@
 						: 'Semifinal'
 					: `Week ${week + 1}`;
 		return `${round}, ${home ? 'at home' : 'away'}`;
+	});
+
+	$effect(() => {
+		if (!mine) return;
+		const [us, them] = teams.map((name) => ({ name, mutants: squadOf(career, name) }));
+		const look = home ? gameLook([us, them], HOME) : gameLook([them, us], AWAY);
+		prepareField(game.settings.field, look);
 	});
 
 	// there's nothing to play here in a week off, or once the game is over

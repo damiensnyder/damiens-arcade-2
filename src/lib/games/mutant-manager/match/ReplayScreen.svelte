@@ -1,10 +1,10 @@
 <script lang="ts">
 	import Field from '../field/Field.svelte';
-	import type { FieldLook } from '../field/scene.js';
 	import { HOME } from '../sim/game.js';
 	import type { FieldView } from '../storage.js';
 	import { kitsFor } from '../ui/colors.js';
 	import DriveList from './DriveList.svelte';
+	import { gameLook } from './look.js';
 	import type { Replay } from './replay.svelte.js';
 	import Scoreboard from './Scoreboard.svelte';
 
@@ -20,14 +20,7 @@
 	const names = $derived([teams[0].name, teams[1].name] as const);
 	const kits = $derived(kitsFor(...names));
 	const both = $derived([kits.home, kits.away] as const);
-	const look = $derived<FieldLook>({
-		teams: [
-			{ kit: kits.home, men: teams[0].mutants },
-			{ kit: kits.away, men: teams[1].mutants }
-		],
-		place: names[0],
-		endZone: kits.home.endZone
-	});
+	const look = $derived(gameLook(teams));
 
 	function onkeydown(e: KeyboardEvent) {
 		if (e.metaKey || e.ctrlKey || e.altKey) return;

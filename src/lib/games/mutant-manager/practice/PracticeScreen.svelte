@@ -1,6 +1,7 @@
 <!-- All of practice under the bar at the top. -->
 <script lang="ts">
 	import Field from '../field/Field.svelte';
+	import { prepareField } from '../field/ready.js';
 	import type { FieldView } from '../storage.js';
 	import IconButton from '../ui/parts/IconButton.svelte';
 	import ImportPage from '../ui/parts/ImportPage.svelte';
@@ -15,6 +16,9 @@
 	const onField = $derived(!['setup', 'team', 'import'].includes(view));
 
 	$effect(() => () => practice.dispose());
+	$effect(() => {
+		if (!onField) prepareField(field, practice.fieldLook);
+	});
 
 	function onkeydown(e: KeyboardEvent) {
 		const target = e.target as HTMLElement;

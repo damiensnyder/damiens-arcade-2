@@ -9,7 +9,8 @@ export interface Renderer {
 	/** In pixels of the stage, and how many real ones each of those is. */
 	resize(width: number, height: number, pixels: number): void;
 	dress(look: FieldLook): Promise<void>;
-	draw(scene: Scene, seconds: number): void;
+	/** Hands back whether there was everything to draw it with. */
+	draw(scene: Scene, seconds: number): boolean;
 	/** The place on the grass under a point of the picture. */
 	toField(x: number, y: number): { x: number; y: number };
 	/** Where something is in the picture, `up` yards off the ground. */
@@ -29,15 +30,26 @@ export class Ground {
 	private left = 0;
 	private inkKey: string | null = null;
 	private turfKey = '';
+	private painting: Promise<void> = Promise.resolve();
 
 	/** Hands back whether anything changed. */
 	async paint({ teams, place, endZone }: FieldLook): Promise<boolean> {
 		const size = (teams[0].men.length || 9) as Scene['size'];
 		const key = [size, place, endZone].join();
-		if (key === this.turfKey) return false;
+		if (key === this.turfKey) {
+			await this.painting;
+			return false;
+		}
 		this.turfKey = key;
-		await paintTurf(this.turf, { size, place, endZone });
+		await (this.painting = paintTurf(this.turf, { size, place, endZone }));
 		return true;
+	}
+
+	/** For another scene on the same grass. */
+	reset(): void {
+		this.turned = false;
+		this.turns = this.inkKey = null;
+		this.left = 0;
 	}
 
 	/** Paints the drawing on the grass if it's another one. */

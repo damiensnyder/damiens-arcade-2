@@ -40,8 +40,9 @@ import {
 	type Object3D
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { Levels } from '../parts.js';
+import { PARTS, type Levels } from '../parts.js';
 import type { Kit } from '../ui/colors.js';
+import { TILT, VIEW, aimSolid } from './camera.js';
 import { INK_LENGTH } from './ink.js';
 import { Ground, inkYards, type Renderer } from './renderer.js';
 import {
@@ -53,15 +54,11 @@ import {
 	type FieldMan,
 	type Scene
 } from './scene.js';
+import { Stadium } from './stadium.js';
 import { TURF } from './turf.js';
 
 const FONT = "'Archivo Variable'";
 const HIDES = ['#97d47c', '#86cb7c', '#a9d97a', '#7fc588', '#92d18c', '#a0cf6e'];
-/** Degrees from straight down. */
-const TILT = (28.5 * Math.PI) / 180;
-const VIEW = 26;
-/** Yards beside the sidelines, at the line of scrimmage. */
-const MARGIN = 2.3;
 type Triple = [number, number, number];
 
 interface Limb {
@@ -210,8 +207,13 @@ export class SolidField implements Renderer {
 			this.turf.needsUpdate = true;
 			this.at = null;
 		}
-		const key = JSON.stringify(look);
-		if (key === this.lookKey) return;
+		const key = JSON.stringify(
+			look.teams.map(({ kit, men }) => [kit, men.map((levels) => PARTS.map((p) => levels[p]))])
+		);
+		if (key === this.lookKey) {
+			this.look = look;
+			return;
+		}
 		this.lookKey = key;
 		for (const body of this.bodies) this.remove(body);
 		this.bodies = look.teams.flatMap(({ kit, men }, team) =>
@@ -220,6 +222,30 @@ export class SolidField implements Renderer {
 		const half = halfWidth(men(look));
 		for (const p of this.pylons) p.position.x = Math.sign(p.position.x) * (half + 0.25);
 		this.look = look;
+	}
+
+	/** Does everything ahead that the first picture would have to wait for. */
+	async warmUp(look: FieldLook): Promise<void> {
+		const { renderer, world, camera } = this;
+		await this.dress(look);
+		renderer.setRenderTarget(this.target);
+		const ready = renderer.compileAsync(world, camera);
+		renderer.setRenderTarget(null);
+		await ready;
+		this.draw(new Stadium(men(look)), 0);
+		this.reset();
+	}
+
+	/** For another scene. What it has made so far stays. */
+	reset(): void {
+		this.look = this.at = null;
+		this.field.rotation.z = 0;
+		this.ground.reset();
+	}
+
+	/** The browser took the graphics away, so this one won't draw again. */
+	get lost(): boolean {
+		return this.renderer.getContext().isContextLost();
 	}
 
 	toField(x: number, y: number) {
@@ -414,27 +440,9 @@ export class SolidField implements Renderer {
 
 	// ---------- a picture
 
-	/** Both sidelines are just inside the picture at the line of scrimmage, and the end zone never leaves it. */
-	private aim({ size, line, live, ball }: Scene): [number, number] {
-		const half = (VIEW * Math.PI) / 360;
-		const [sin, cos] = [Math.sin(TILT), Math.cos(TILT)];
-		const across = 2 * halfWidth(size) + MARGIN;
-		const near = across / (2 * Math.tan(half) * this.camera.aspect);
-		const below = (d: number) => d * (sin - cos * Math.tan(TILT - half));
-		const above = (d: number) => d * (cos * Math.tan(TILT + half) - sin);
-		let y = line + 6;
-		let distance = near;
-		for (let i = 0; i < 4; i++) {
-			y = Math.min(line - 12.5 + below(distance), 10.5 - above(distance));
-			distance = near + (y - line) * sin;
-		}
-		if (live && ball) y = Math.min(Math.max(y, ball.y - 6), 10.5 - above(distance));
-		return [y, distance];
-	}
-
-	draw(scene: Scene, seconds: number): void {
+	draw(scene: Scene, seconds: number): boolean {
 		const { camera, sun, ground } = this;
-		if (!this.look || this.bodies.length !== scene.men.length) return;
+		if (!this.look || this.bodies.length !== scene.men.length) return false;
 		if (ground.paintInk(scene)) {
 			const { width } = this.ground.ink;
 			if (this.ink.userData.width !== width) {
@@ -449,7 +457,7 @@ export class SolidField implements Renderer {
 			if (scene.cut) this.at = null;
 			else if (this.at) this.at[0] = -40 - this.at[0];
 		}
-		const to = this.aim(scene);
+		const to = aimSolid(scene, camera.aspect);
 		const k = 1 - Math.exp(-seconds * 3);
 		this.at = this.at ? [lerp(this.at[0], to[0], k), lerp(this.at[1], to[1], k)] : to;
 		const [y, distance] = this.at;
@@ -498,6 +506,7 @@ export class SolidField implements Renderer {
 		this.renderer.render(this.world, camera);
 		this.renderer.setRenderTarget(null);
 		this.renderer.render(this.screen, this.screenCamera);
+		return true;
 	}
 }
 

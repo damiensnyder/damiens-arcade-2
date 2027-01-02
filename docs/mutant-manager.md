@@ -47,7 +47,7 @@ In `src/lib/games/mutant-manager/`:
 | `match/` | A game with someone in it, Mack's lesson and replays. `team.ts` is what a team brings to a game. |
 | `editor/` | Changing scripts, on the field and as a list. Used by practice and for changes at the line. |
 | `practice/` | Practice. |
-| `field/` | The field in three views. `stadium.ts` is what's on it, `flat.ts` and `solid.ts` draw it. |
+| `field/` | The field in three views. `stadium.ts` is what's on it, `flat.ts` and `solid.ts` draw it, and `ready.ts` makes it ahead of a game and keeps it. |
 | `files/` | Exports and imports, checked with zod. |
 | `worker/` | The simulator in a web worker, so the screen never waits for it. |
 | `ui/` | Colors, the pictures of mutants, and parts of screens. |

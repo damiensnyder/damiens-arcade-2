@@ -2,13 +2,12 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import Field from '../field/Field.svelte';
-	import type { FieldLook } from '../field/scene.js';
 	import { DRIVES } from '../sim/game.js';
 	import type { FieldView } from '../storage.js';
-	import { kitsFor } from '../ui/colors.js';
 	import DriveList from './DriveList.svelte';
 	import JerseyRow from './JerseyRow.svelte';
 	import LinePanel from './LinePanel.svelte';
+	import { gameLook } from './look.js';
 	import { Lesson, type Match } from './match.svelte.js';
 	import PlayCards from './PlayCards.svelte';
 	import Scoreboard from './Scoreboard.svelte';
@@ -26,20 +25,8 @@
 	const { phase, mine, theirs, teams, editor, seat } = $derived(match);
 	const lesson = $derived(match instanceof Lesson);
 	const names = $derived([teams[mine].name, teams[theirs].name] as const);
-	const look = $derived.by((): FieldLook => {
-		// in practice both teams are the player's, and Mack's wears white
-		const [home, away] = lesson ? [teams[0].name, teams[0].name] : teams.map((t) => t.name);
-		const kits = kitsFor(home, away);
-		const looks = [
-			{ kit: kits.home, men: teams[0].mutants },
-			{ kit: kits.away, men: teams[1].mutants }
-		] as const;
-		return {
-			teams: [looks[mine], looks[theirs]],
-			place: home,
-			endZone: kits.home.endZone
-		};
-	});
+	// in practice both teams are the player's, and Mack's wears white
+	const look = $derived(gameLook(teams, mine, lesson ? teams[0].name : undefined));
 	const kits = $derived([look.teams[0].kit, look.teams[1].kit] as const);
 
 	let summary = $state(false);

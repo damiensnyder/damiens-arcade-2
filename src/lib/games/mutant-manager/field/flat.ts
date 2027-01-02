@@ -2,6 +2,7 @@
 
 import { brightness, darker, lighter, type Kit } from '../ui/colors.js';
 import { skinOf } from '../ui/figure.js';
+import { MARGIN, aimFlat } from './camera.js';
 import { INK_LENGTH } from './ink.js';
 import { Ground, inkYards, type Renderer } from './renderer.js';
 import {
@@ -20,8 +21,6 @@ import { TURF } from './turf.js';
 const GRASS = '#4f8136';
 const SHOE = '#1b2023';
 const FONT = "'Archivo Variable'";
-/** Yards beside the sidelines. */
-const MARGIN = 2.3;
 
 export class FlatField implements Renderer {
 	readonly canvas = document.createElement('canvas');
@@ -45,8 +44,8 @@ export class FlatField implements Renderer {
 	}
 
 	async dress(look: FieldLook): Promise<void> {
-		this.look = look;
 		await this.ground.paint(look);
+		this.look = look;
 	}
 
 	toField(x: number, y: number) {
@@ -59,20 +58,14 @@ export class FlatField implements Renderer {
 
 	dispose(): void {}
 
-	private aim({ line, live, ball }: Scene): number {
-		const view = this.height / this.yard;
-		const top = Math.min(line + view - 13, 10.2);
-		return live && ball ? Math.min(10.2, Math.max(top, ball.y + view * 0.42)) : top;
-	}
-
-	draw(scene: Scene, seconds: number): void {
+	draw(scene: Scene, seconds: number): boolean {
 		const { c, ground, look, width, height } = this;
-		if (!look) return;
+		if (!look) return false;
 		const s = (this.yard = width / (2 * halfWidth(scene.size) + MARGIN));
 		ground.paintInk(scene);
 		if (ground.turn(scene) && this.top !== null)
 			this.top = scene.cut ? null : height / s - 40 - this.top;
-		const to = this.aim(scene);
+		const to = aimFlat(scene, height / s);
 		this.top = this.top === null ? to : lerp(this.top, to, 1 - Math.exp(-seconds * 3));
 		const swing = ground.swing(seconds);
 		const [sin, cos] = [Math.sin(swing), Math.cos(swing)];
@@ -133,9 +126,14 @@ export class FlatField implements Renderer {
 			else this.man(x, y, m, kit, hasBall, scene, m.facing + swing);
 		}
 		if (ball && !ball.holder) this.loose(ball, scene, place(ball.x, ball.y));
+		return true;
 	}
 
-	private loose(ball: BallOnField, { target, time }: Scene, [x, y]: readonly [number, number]): void {
+	private loose(
+		ball: BallOnField,
+		{ target, time }: Scene,
+		[x, y]: readonly [number, number]
+	): void {
 		const { c, yard: s } = this;
 		const up = Math.max(0, ball.height);
 		const size = s * (0.3 + up * 0.028);

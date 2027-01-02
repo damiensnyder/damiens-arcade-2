@@ -9,6 +9,9 @@ const DOTS = 40;
 /** What the painting covers, in yards. Its middle is the middle of the field. */
 export const TURF = { width: 48, length: 72, top: 16 };
 
+const W = TURF.width * DOTS;
+const H = TURF.length * DOTS;
+
 export interface TurfLook {
 	size: TeamSize;
 	place: string;
@@ -19,9 +22,12 @@ export async function paintTurf(
 	canvas: HTMLCanvasElement,
 	{ size, place, endZone }: TurfLook
 ): Promise<void> {
-	await document.fonts.load(`900 40px ${FONT}`, place + '0123');
-	const W = (canvas.width = TURF.width * DOTS);
-	const H = (canvas.height = TURF.length * DOTS);
+	const [blades] = await Promise.all([
+		grass(),
+		document.fonts.load(`900 40px ${FONT}`, place + '0123')
+	]);
+	canvas.width = W;
+	canvas.height = H;
 	const c = canvas.getContext('2d')!;
 	const half = halfWidth(size);
 	const X = (x: number) => (x + TURF.width / 2) * DOTS;
@@ -94,10 +100,24 @@ export async function paintTurf(
 			c.restore();
 		}
 
-	// soft patches and short blades of grass
+	c.globalAlpha = 1;
+	c.drawImage(blades, 0, 0);
+}
+
+let painted: Promise<HTMLCanvasElement> | null = null;
+/** Soft patches and short blades of grass, to go over any field. They take longer than all the rest, so they're kept. */
+export const grass = () => (painted ??= paintGrass());
+export const dropGrass = () => void (painted = null);
+
+const pause = () => new Promise((done) => setTimeout(done));
+
+async function paintGrass(): Promise<HTMLCanvasElement> {
+	const canvas = document.createElement('canvas');
+	canvas.width = W;
+	canvas.height = H;
+	const c = canvas.getContext('2d')!;
 	let seed = 7;
 	const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-	c.globalAlpha = 1;
 	for (let i = 0; i < 260; i++) {
 		const [x, y] = [random() * W, random() * H];
 		const r = (1.2 + random() * 3) * DOTS;
@@ -117,6 +137,7 @@ export async function paintTurf(
 		c.strokeStyle = color;
 		c.globalAlpha = alpha;
 		for (const width of [1.6, 2.4]) {
+			await pause();
 			c.lineWidth = width;
 			c.beginPath();
 			for (let i = 0; i < 9000; i++) {
@@ -128,5 +149,5 @@ export async function paintTurf(
 			c.stroke();
 		}
 	}
-	c.globalAlpha = 1;
+	return canvas;
 }
