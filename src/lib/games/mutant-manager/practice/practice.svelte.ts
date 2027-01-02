@@ -579,7 +579,8 @@ export class Practice {
 		const { side, formation } = this;
 		if (!formation || formation.plays.length >= MOST) return;
 		this.remember();
-		const first = side === 'O' ? formation.plays[0] : null;
+		// everybody lines up as in the formation's first play
+		const first = formation.plays[0];
 		const m = first ? emptied(first.m) : ordinaryLineup(side, this.teamOf(side).mutants);
 		const count = formation.plays.length;
 		this.changeFormation((f) => ({

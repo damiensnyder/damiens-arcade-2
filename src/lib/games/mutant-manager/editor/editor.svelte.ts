@@ -77,7 +77,7 @@ type Drag =
 	| { kind: 'spot' }
 	| { kind: 'go'; from: Spot }
 	| { kind: 'block'; from: Spot }
-	| { kind: 'area'; corner: Spot; start: Spot | null; pick: PlayerId | null }
+	| { kind: 'area'; corner: Spot; start: Spot | null; tap?: () => void }
 	| { kind: 'man'; grip: Spot; from: Spot; moved: boolean };
 
 /** Something with an area that can be drawn. */
@@ -94,6 +94,8 @@ export class Editor {
 	read = $state<number | null>(null);
 	private drag: Drag | null = null;
 	private tapped: { index: number; path: string; at: number } | null = null;
+	/** The step was picked along with him. If it's a zone it can be drawn, and a press on a man is still about that man. */
+	private along = false;
 
 	constructor(readonly host: EditorHost) {}
 
@@ -170,14 +172,15 @@ export class Editor {
 		this.man = id;
 		this.path = id && !this.atLine ? this.firstPath() : null;
 		this.read = null;
+		this.along = true;
 	}
 
-	/** Picking a man picks his first route or block with him, so it can be drawn right away. */
+	/** Picking a man picks his first route, block or zone with him, so it can be drawn right away. */
 	private firstPath(): Path | null {
 		const find = (steps: readonly Step[], path: Path): Path | null => {
 			for (const [i, s] of steps.entries()) {
 				const here: Path = [...path, i];
-				if (s.k === 'route' || s.k === 'move' || s.k === 'block') return here;
+				if (['route', 'move', 'block', 'zone'].includes(s.k)) return here;
 				if (s.k !== 'option') continue;
 				const inside = find(s.then, [...here, 'then']) ?? find(s.else, [...here, 'else']);
 				if (inside) return inside;
@@ -190,11 +193,13 @@ export class Editor {
 	pickStep(path: Path): void {
 		this.path = samePath(this.path, path) ? null : path;
 		this.read = null;
+		this.along = false;
 	}
 
 	pickArea(path: Path, read: number | null = null): void {
 		this.path = path;
 		this.read = read;
+		this.along = false;
 	}
 
 	// ---------- changing
@@ -263,8 +268,7 @@ export class Editor {
 			s.box = { x0: at[0] - 4, x1: at[0] + 4, y0: Math.max(0, at[1] - 3), y1: at[1] + 4 };
 		if (s.k === 'option') s.region = { x0: at[0] - 3, x1: at[0] + 3, y0: at[1], y1: at[1] + 5 };
 		this.changeScript((own) => listAt(own, list)!.push(s));
-		this.path = path;
-		this.read = null;
+		this.pickArea(path);
 	}
 
 	remove(path: Path): void {
@@ -410,8 +414,9 @@ export class Editor {
 			return true;
 		};
 		const remember = () => this.host.remember?.();
+		const along = this.along && step?.k === 'zone';
 
-		if (step && path) {
+		if (step && path && !(along && mine)) {
 			if (step.k === 'route' || step.k === 'move') {
 				const index = step.pts.findIndex((p) => distance(p, at) < 1);
 				if (index >= 0) {
@@ -439,7 +444,7 @@ export class Editor {
 				const i = corners.findIndex((c) => distance(c, at) < 1.3);
 				if (i >= 0) {
 					remember();
-					return grab({ kind: 'area', corner: corners[(i + 2) % 4], start: null, pick: null });
+					return grab({ kind: 'area', corner: corners[(i + 2) % 4], start: null });
 				}
 			}
 			if (step.k === 'man' && id && !mine && step.by !== 'point') {
@@ -455,13 +460,11 @@ export class Editor {
 				return grab({ kind: 'spot' });
 			}
 			// a drag draws an area wherever it starts, and a plain click on a man still picks him
-			if (boxed)
-				return grab({
-					kind: 'area',
-					corner: at.map(half) as Spot,
-					start: at,
-					pick: mine ? id : null
-				});
+			if (boxed) {
+				const next = mine ? id : null;
+				const tap = next || along ? () => this.pick(next) : undefined;
+				return grab({ kind: 'area', corner: at.map(half) as Spot, start: at, tap });
+			}
 		}
 
 		if (id && mine) {
@@ -571,7 +574,6 @@ export class Editor {
 				if (drag.start) {
 					if (distance(at, drag.start) < 0.8) return;
 					drag.start = null;
-					drag.pick = null;
 					this.host.remember?.();
 				}
 				const [x, y] = at.map(half);
@@ -617,7 +619,7 @@ export class Editor {
 		const { drag, held } = this;
 		this.drag = null;
 		if (held && this.side === 'D') this.settle(held);
-		if (drag?.kind === 'area' && drag.start && drag.pick) this.pick(drag.pick);
+		if (drag?.kind === 'area' && drag.start) drag.tap?.();
 		if (drag?.kind === 'point' && drag.still) this.host.forget?.();
 	};
 

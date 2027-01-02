@@ -33,29 +33,38 @@
 		return points || !list.includes(-1) ? number(points) : 'S';
 	}
 
-	const LINES: { by: Stat; text: (v: (stat: Stat) => string) => string }[] = [
+	const LINES: { by: Stat; scores?: Stat; text: (v: (stat: Stat) => string) => string }[] = [
 		{
 			by: 'passYards',
+			scores: 'passTouchdowns',
 			text: (v) => `${v('completions')} of ${v('attempts')} for ${v('passYards')} yards`
 		},
 		{
 			by: 'runYards',
+			scores: 'runTouchdowns',
 			text: (v) =>
 				`${v('runs')} ${v('runs') === '1' ? 'carry' : 'carries'}, ${v('runYards')} yards`
 		},
-		{ by: 'catchYards', text: (v) => `${v('catches')} catches, ${v('catchYards')} yards` },
+		{
+			by: 'catchYards',
+			scores: 'catchTouchdowns',
+			text: (v) => `${v('catches')} catches, ${v('catchYards')} yards`
+		},
 		{ by: 'tackles', text: (v) => `${v('tackles')} tackles` }
 	];
 
 	function best(i: number, team: string) {
 		const box = played.box[i];
 		const squad = squadOf(career, team);
-		return LINES.flatMap(({ by, text }) => {
+		return LINES.flatMap(({ by, scores, text }) => {
 			const values = box.map((line) => statOf(line, by));
 			const most = Math.max(...values);
 			if (most <= 0) return [];
 			const man = values.indexOf(most);
-			return { name: squad[man].name, text: text((stat) => number(statOf(box[man], stat))) };
+			const touchdowns = scores ? statOf(box[man], scores) : 0;
+			const line = text((stat) => number(statOf(box[man], stat)));
+			const end = touchdowns ? `, ${touchdowns} TD${touchdowns === 1 ? '' : 's'}` : '';
+			return { name: squad[man].name, text: line + end };
 		});
 	}
 </script>
