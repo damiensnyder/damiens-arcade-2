@@ -120,6 +120,8 @@
 	const career = $derived(game.career!);
 	let category = $state.raw(CATEGORIES[0]);
 	let sorted = $state(CATEGORIES[0].first);
+	/** By team first, and by the column above within each. */
+	let byTeam = $state(false);
 
 	const rows = $derived.by(() => {
 		const list: Row[] = [];
@@ -131,12 +133,20 @@
 			});
 		}
 		const { value } = category.columns[sorted];
-		return list.sort((a, b) => value(b) - value(a)).slice(0, MOST);
+		list.sort((a, b) => value(b) - value(a));
+		// everyone, or the last teams would be missing
+		if (byTeam) return list.sort((a, b) => a.team.localeCompare(b.team));
+		return list.slice(0, MOST);
 	});
 
 	function pick(c: Category) {
 		category = c;
 		sorted = c.first;
+	}
+
+	function sortBy(column: number) {
+		sorted = column;
+		byTeam = false;
 	}
 </script>
 
@@ -153,10 +163,13 @@
 		<thead>
 			<tr>
 				<th>Player</th>
-				<th>Team</th>
+				<th aria-sort={byTeam ? 'ascending' : undefined}>
+					<button class:on={byTeam} onclick={() => (byTeam = true)}>Team</button>
+				</th>
 				{#each category.columns as { name }, i (name)}
-					<th aria-sort={i === sorted ? 'descending' : undefined}>
-						<button class:on={i === sorted} onclick={() => (sorted = i)}>{name}</button>
+					{@const on = !byTeam && i === sorted}
+					<th aria-sort={on ? 'descending' : undefined}>
+						<button class:on onclick={() => sortBy(i)}>{name}</button>
 					</th>
 				{/each}
 			</tr>
@@ -167,7 +180,7 @@
 					<td><b>{row.mutant.name}</b></td>
 					<td class="team" style={teamStyle(row.team)}>{row.team}</td>
 					{#each category.columns as { name, value, decimals, unit = '' }, i (name)}
-						<td class:on={i === sorted}>{number(value(row), decimals)}{unit}</td>
+						<td class:on={!byTeam && i === sorted}>{number(value(row), decimals)}{unit}</td>
 					{/each}
 				</tr>
 			{/each}
@@ -236,7 +249,7 @@
 	th button {
 		width: 100%;
 		height: 46px;
-		text-align: right;
+		text-align: inherit;
 	}
 
 	th button:hover {
