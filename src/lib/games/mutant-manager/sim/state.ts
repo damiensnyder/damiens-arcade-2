@@ -178,6 +178,8 @@ export interface Engagement {
 	vy: number;
 	/** Which way a pass rusher works around his blocker. */
 	workSide: number | null;
+	/** When he was driven far past the line. */
+	upfieldSince: number | null;
 }
 
 /** The field at one tick. Players act on an old one of these, not on where everybody really is. */

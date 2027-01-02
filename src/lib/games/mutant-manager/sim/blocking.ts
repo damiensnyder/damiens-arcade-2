@@ -373,7 +373,8 @@ function engage(s: Snap, p: Player, d: Player): void {
 			helped: 0,
 			vx: d.vx,
 			vy: d.vy,
-			workSide: null
+			workSide: null,
+			upfieldSince: null
 		};
 		s.engagements.set(d.index, e);
 	}
@@ -464,6 +465,10 @@ export function moveBlocks(s: Snap): void {
 	for (const [index, e] of s.engagements) {
 		const d = s.players[index];
 		const { blockers } = e;
+		if (run && d.y > s.los + C.UPFIELD) {
+			e.upfieldSince ??= s.t;
+			e.shedAt = Math.min(e.shedAt, e.upfieldSince + e.spread * C.UPFIELD_HOLD);
+		}
 		const stunned = d.stunnedUntil > s.t;
 		const abs = d.abs - (stunned ? C.SECOND_BLOCKER : 0);
 		const pushers = blockers.filter((b) => b.block?.mode === 'push');

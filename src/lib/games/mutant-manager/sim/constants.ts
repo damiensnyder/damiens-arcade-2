@@ -100,6 +100,9 @@ export const CHIP_SHOVE = 1.5;
 export const CHIP_WITHIN = 1.2;
 export const CHIP_LIMIT = 1.5;
 export const RUN_HOLD = 2.2;
+/** On a run, a man more than this far past the line gets away from his blockers within this long, in seconds. */
+export const UPFIELD = 5;
+export const UPFIELD_HOLD = 0.5;
 export const RETARGET = 0.25;
 export const CLAIMED_PENALTY = 2.5;
 export const DEEP_PENALTY = 6;
